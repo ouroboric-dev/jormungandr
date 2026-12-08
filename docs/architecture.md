@@ -48,9 +48,12 @@ The loop: build, check and fix with attempts, backoff, budgets, feedback and esc
 Each attempt has two phases. In `implement`, one fresh implementer session gets the open findings and
 commits its work. In `ladder`, the checks run in order and stop at the first that fails; the reviewers
 run only when every check passed, in order, and each is told what it reported before and which checks
-passed. The loop passes when no blocker or major finding is open. Its state (`State`) is plain data,
-saved at every boundary, so a stop for a cap or a quota, or a crash, repeats no attempt and loses no
-finding.
+passed. Every reviewer looks at such an attempt, whatever a reviewer before it found, so the next attempt
+gets every finding at once (spec §9.5). The loop passes when no blocker or major finding is open after the
+last of them. Its state (`State`) is plain data, saved at every boundary, so a stop for a cap or a quota, or
+a crash, repeats no attempt and loses no finding. `State.Looked` holds, for each reviewer, the attempt it
+last looked at: a round that stopped in its middle runs its checks again and asks only the reviewers that
+have not answered in that attempt, and Odin reads it to say what each reviewer has seen.
 
 ## What it does not do
 
