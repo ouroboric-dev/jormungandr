@@ -24,6 +24,9 @@ type Record struct {
 	// OverruledByPerson is true when a person overruled the finding with a reason (OverruleByPerson), and no check
 	// did. A state saved before a person could overrule has no such field, and reads as a check's overruling.
 	OverruledByPerson bool `json:"overruled_by_person,omitempty"`
+	// Given is the severity the reviewer gave a finding that the book keeps as minor: one first raised on a later
+	// look, outside what changed since that reviewer's last look (ReviewLater, spec §4.6). Empty for any other.
+	Given gungnir.Severity `json:"given,omitempty"`
 }
 
 // Attempts is how many attempts the finding took to close, counting the one that raised it and the one
@@ -73,6 +76,9 @@ type Change struct {
 	Reason string
 	// ByPerson is true on an Overruled change that a person made (OverruleByPerson): Check is then empty.
 	ByPerson bool
+	// Given is set on a Raised or Reopened change whose finding the book keeps as minor by the rule of a later look
+	// (ReviewLater): the severity the reviewer gave, for the ledger line's note.
+	Given gungnir.Severity
 }
 
 func (b *Book) put(f gungnir.Finding, attempt int) *Record {

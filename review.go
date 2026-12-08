@@ -52,8 +52,15 @@ func proves(proof string, passed []string) bool {
 //     puts it at another location: no check overruled it, so no check's failure reopens it;
 //   - an open finding's severity never goes down: it keeps the highest the reviewer has reported.
 //
-// A report that breaks a rule changes nothing and is a *ReportError.
+// A report that breaks a rule changes nothing and is a *ReportError. This is a reviewer's first look at a loop's
+// work, or one that nothing bounds; ReviewLater is a later look.
 func (b *Book) Review(attempt int, reviewer string, passed []string, report gungnir.Report) ([]Change, error) {
+	return b.review(attempt, reviewer, passed, report, nil)
+}
+
+// review is Review. keeps is nil for a first look; on a later look it says whether a finding that the report
+// raises for the first time keeps its severity (ReviewLater).
+func (b *Book) review(attempt int, reviewer string, passed []string, report gungnir.Report, keeps func(gungnir.Finding) bool) ([]Change, error) {
 	bad := func(format string, a ...any) ([]Change, error) {
 		return nil, &ReportError{Reviewer: reviewer, Reason: fmt.Sprintf(format, a...)}
 	}
@@ -86,29 +93,31 @@ func (b *Book) Review(attempt int, reviewer string, passed []string, report gung
 	var changes []Change
 	for _, f := range report.Findings {
 		r, known := b.Records[f.ID]
+		// The rule of a later look (ReviewLater): the finding as the book keeps it, and what the reviewer gave.
+		f, given := bound(r, f, keeps)
 		switch {
 		case !known:
-			b.put(f, attempt)
-			changes = append(changes, Change{Kind: Raised, Finding: f})
+			b.put(f, attempt).Given = given
+			changes = append(changes, Change{Kind: Raised, Finding: f, Given: given})
 		case r.Status == gungnir.FindingOverruled:
 			// A check that failed since reopens only what a check overruled: a person's ruling stands on no check.
 			if f.Status != gungnir.FindingFixed && (f.Location != r.Location || r.CheckFailedSince && !r.OverruledByPerson) {
 				r.Reopens++
-				r.Closed, r.OverruledBy, r.CheckFailedSince, r.OverruledByPerson, r.Finding = 0, "", false, false, f
-				changes = append(changes, Change{Kind: Reopened, Finding: f, Reopens: r.Reopens})
+				r.Closed, r.OverruledBy, r.CheckFailedSince, r.OverruledByPerson, r.Finding, r.Given = 0, "", false, false, f, given
+				changes = append(changes, Change{Kind: Reopened, Finding: f, Reopens: r.Reopens, Given: given})
 			}
 		case f.Status == gungnir.FindingFixed:
-			r.Finding, r.Closed = f, attempt
+			r.Finding, r.Closed, r.Given = f, attempt, given
 			changes = append(changes, Change{Kind: Closed, Finding: f, Attempts: r.Attempts(), Reopens: r.Reopens})
 		case !r.isOpen():
 			r.Reopens++
-			r.Closed, r.Finding = 0, f
-			changes = append(changes, Change{Kind: Reopened, Finding: f, Reopens: r.Reopens})
+			r.Closed, r.Finding, r.Given = 0, f, given
+			changes = append(changes, Change{Kind: Reopened, Finding: f, Reopens: r.Reopens, Given: given})
 		default:
 			if severityRank(f.Severity) > severityRank(r.Severity) {
 				f.Severity = r.Severity
 			}
-			r.Finding = f
+			r.Finding, r.Given = f, given
 		}
 	}
 	return changes, nil

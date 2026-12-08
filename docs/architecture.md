@@ -47,6 +47,15 @@ The loop: build, check and fix with attempts, backoff, budgets, feedback and esc
   overruled with the person's reason as proof, and the record and the change say a person did it
   (`OverruledByPerson`, `Change.ByPerson`). A check's finding is refused. The reviewer's repeat reopens it only at
   another location: no check overruled it, so no check's failure does.
+- Bounds a reviewer's later look (`Book.ReviewLater`, spec §4.6). A look after a reviewer's first is a later
+  look. When its report raises a finding the book does not hold, the loop asks Odin what changed since the
+  attempt that reviewer last looked at (`Steps.Changed`: the changed lines of each file, `Changed`). Such a
+  finding keeps its severity when it is a blocker, or lies in a changed line or within three lines of one
+  (`Changed.Near`). Any other is recorded as minor, and its record and its change say what the reviewer gave
+  (`Record.Given`, `Change.Given`), for the ledger line's note. It stays minor while its reviewer repeats it,
+  also after it closed and came back; only a report that calls it a blocker lifts it. A finding of a first
+  look, and one that was open before, are not changed. When Odin can't say what changed, the look is judged as
+  a first look.
 - Asks the budget before every session, so none starts over a cap (spec §7.4).
 - Reopens a loop that passed when something after it refuses its work, such as the merge gate (spec
   §4.5): `Reopen` starts another attempt with the findings as they were, and `Refusal` is the text the

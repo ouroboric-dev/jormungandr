@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/ouroboric-dev/gungnir"
@@ -117,6 +118,11 @@ type Steps interface {
 	// document: an answer that can't be read is an *UnreadableError. open is what it reported before and
 	// still holds open; passed lists the checks that passed on this attempt.
 	Review(ctx context.Context, attempt int, reviewer string, open []gungnir.Finding, passed []string) (schema.Review, error)
+	// Changed says what changed in the work between the attempt the reviewer last looked at and this one, for a
+	// later look that raises a new finding (spec §4.6, Book.ReviewLater). It runs no session. known is false when
+	// that can't be said, as for a state saved before the commit of a look was kept: the look is then judged as a
+	// first look, and nothing is lowered.
+	Changed(ctx context.Context, attempt int, reviewer string, looked int) (changed Changed, known bool, err error)
 	// Record writes the changes to the findings to the ledger.
 	Record(attempt int, changes []Change) error
 	// Save keeps the loop's state, durably, before the loop goes on.
@@ -329,7 +335,11 @@ func review(ctx context.Context, st *State, steps Steps, rv string, passed []str
 			// A reviewer that says it could not do its work gave no report: it is asked once more, then a person decides.
 			blocked = report.Blocked.Reason
 		case err == nil:
-			changes, rerr := st.Book.Review(st.Attempt, rv, passed, gungnir.Report{Findings: report.Findings})
+			changes, rerr := take(ctx, st, steps, rv, passed, gungnir.Report{Findings: report.Findings})
+			var re *ReportError
+			if rerr != nil && !errors.As(rerr, &re) {
+				return Outcome{}, true, rerr // the step that says what changed failed: the report is not taken
+			}
 			if rerr == nil {
 				delete(st.Unreadable, rv)
 				if st.Looked == nil {
@@ -364,6 +374,25 @@ func review(ctx context.Context, st *State, steps Steps, rv string, passed []str
 			return o, true, err
 		}
 	}
+}
+
+// take puts a reviewer's report into the book. A look after the reviewer's first is a later look (spec §4.6): when
+// its report raises a finding the book does not hold, the steps say what changed since the attempt the reviewer
+// last looked at, and the book bounds the new findings by it. An error that is no *ReportError is the steps'.
+func take(ctx context.Context, st *State, steps Steps, rv string, passed []string, report gungnir.Report) ([]Change, error) {
+	looked := st.Looked[rv]
+	raises := slices.ContainsFunc(report.Findings, func(f gungnir.Finding) bool { return st.Book.Records[f.ID] == nil })
+	if looked == 0 || !raises {
+		return st.Book.Review(st.Attempt, rv, passed, report)
+	}
+	changed, known, err := steps.Changed(ctx, st.Attempt, rv, looked)
+	switch {
+	case err != nil:
+		return nil, err
+	case !known:
+		return st.Book.Review(st.Attempt, rv, passed, report)
+	}
+	return st.Book.ReviewLater(st.Attempt, rv, passed, report, changed)
 }
 
 // stopped turns a budget cap or a used-up quota into the loop's outcome, with the state saved; any
