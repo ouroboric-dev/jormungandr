@@ -38,6 +38,10 @@ The loop: build, check and fix with attempts, backoff, budgets, feedback and esc
   (`Book.Overrule`); one that does not leaves it open and the next prompt says why (`FeedbackWith`); one that
   names a check the loop does not have escalates as `finding-disputed`, with both sides. A reviewer's repeat
   of an overruled claim reopens it only at another location or after the overruling check failed.
+- Takes a person's overruling of a reviewer's finding (`Book.OverruleByPerson`, spec §4.6): the finding closes as
+  overruled with the person's reason as proof, and the record and the change say a person did it
+  (`OverruledByPerson`, `Change.ByPerson`). A check's finding is refused. The reviewer's repeat reopens it only at
+  another location: no check overruled it, so no check's failure does.
 - Asks the budget before every session, so none starts over a cap (spec §7.4).
 - Reopens a loop that passed when something after it refuses its work, such as the merge gate (spec
   §4.5): `Reopen` starts another attempt with the findings as they were, and `Refusal` is the text the
