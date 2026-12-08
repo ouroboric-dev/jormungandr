@@ -24,6 +24,9 @@ type fakeSteps struct {
 	inputs    []Input                   // what each implementer session was given
 	changes   []Change                  // everything recorded
 	saved     []State                   // a copy of the state at every save
+	since     map[string]Changed        // per reviewer: what changed since its last look
+	unknown   bool                      // the steps can't say what changed since a last look
+	sinceErr  error
 	saveErr   error
 	ni        int
 	nc        map[string]int
@@ -87,6 +90,14 @@ func (f *fakeSteps) Review(_ context.Context, attempt int, reviewer string, open
 		return schema.Review{Findings: []gungnir.Finding{}}, nil
 	}
 	return as[i].rev, as[i].err
+}
+
+func (f *fakeSteps) Changed(_ context.Context, attempt int, reviewer string, looked int) (Changed, bool, error) {
+	f.calls = append(f.calls, fmt.Sprintf("changed %d %s since %d", attempt, reviewer, looked))
+	if f.sinceErr != nil {
+		return nil, false, f.sinceErr
+	}
+	return f.since[reviewer], !f.unknown, nil
 }
 
 // Record keeps the changes, and puts an overruling among the calls, so a test sees when the loop settled a dispute.
