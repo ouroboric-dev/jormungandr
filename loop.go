@@ -23,7 +23,7 @@ const (
 type Config struct {
 	Attempts  int      // the most implementer attempts before the loop escalates; 3 by default in a graph
 	Checks    []string // check names, in order
-	Reviewers []string // reviewer ids, in order; they run only when every check passed
+	Reviewers []string // reviewer ids, in order; all of them look at an attempt in which every check passed
 }
 
 // State is everything a loop must remember to go on after it stops for a budget cap, a quota or a
@@ -37,6 +37,10 @@ type State struct {
 	Book       Book           `json:"book"`                 // the findings, open and closed
 	Failure    string         `json:"failure,omitempty"`    // how the last implementer session failed, for the next attempt
 	Unreadable map[string]int `json:"unreadable,omitempty"` // reviewer id: unreadable answers in a row
+	// Looked is, for each reviewer, the attempt it last looked at: the last one in which its report was taken into
+	// the book. A reviewer is asked once about an attempt, so a round that stopped in its middle goes on with the
+	// reviewers that have not answered; and Odin reads it to say what each reviewer has seen (spec §7.3).
+	Looked map[string]int `json:"looked,omitempty"`
 	// Disputes are the implementer's disputes of this attempt that the ladder has not decided yet. Rejected
 	// are those that did not hold in the latest attempt that disputed: the next attempt is told, and a loop
 	// that runs out of attempts with one of them still open escalates as disputed.
@@ -236,16 +240,19 @@ func ladder(ctx context.Context, cfg Config, st *State, steps Steps) (out Outcom
 	if out, stop, err := settleDisputes(cfg, st, steps, ran); err != nil || stop {
 		return out, true, err
 	}
+	// Every reviewer looks at an attempt that passed its checks, whatever a reviewer before it found (spec §9.5):
+	// the next attempt gets every finding at once. One that already looked at this attempt is not asked again, so
+	// a round that stopped in its middle goes on where it stopped.
 	for _, rv := range cfg.Reviewers {
 		if !clear {
 			break
 		}
+		if st.Looked[rv] == st.Attempt {
+			continue
+		}
 		out, stop, err := review(ctx, st, steps, rv, passed)
 		if err != nil || stop {
 			return out, true, err
-		}
-		if blockingFrom(st, rv) {
-			clear = false
 		}
 	}
 	if clear && len(st.Book.Blocking()) == 0 {
@@ -264,15 +271,6 @@ func recorded(st *State, steps Steps, changes []Change) error {
 		return err
 	}
 	return steps.Save(st)
-}
-
-func blockingFrom(st *State, reviewer string) bool {
-	for _, f := range st.Book.Blocking() {
-		if f.Source == reviewer {
-			return true
-		}
-	}
-	return false
 }
 
 // review asks one reviewer, and asks it once more if its answer can't be used: an answer that can't be
@@ -295,6 +293,10 @@ func review(ctx context.Context, st *State, steps Steps, rv string, passed []str
 			changes, rerr := st.Book.Review(st.Attempt, rv, passed, gungnir.Report{Findings: report.Findings})
 			if rerr == nil {
 				delete(st.Unreadable, rv)
+				if st.Looked == nil {
+					st.Looked = map[string]int{}
+				}
+				st.Looked[rv] = st.Attempt
 				return Outcome{}, false, recorded(st, steps, changes)
 			}
 			why = rerr
