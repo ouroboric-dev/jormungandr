@@ -48,6 +48,8 @@ func proves(proof string, passed []string) bool {
 //   - an overruled finding (the implementer's dispute held) reported open again stays overruled, unless the
 //     report puts it at another location or the check that overruled it failed in a later attempt: then it
 //     reopens, and counts as a reopen;
+//   - a finding a person overruled (OverruleByPerson) reported open again stays overruled, unless the report
+//     puts it at another location: no check overruled it, so no check's failure reopens it;
 //   - an open finding's severity never goes down: it keeps the highest the reviewer has reported.
 //
 // A report that breaks a rule changes nothing and is a *ReportError.
@@ -67,7 +69,7 @@ func (b *Book) Review(attempt int, reviewer string, passed []string, report gung
 		case strings.HasPrefix(f.ID, CheckPrefix):
 			return bad("finding %s uses the id space of the checks (%s...)", f.ID, CheckPrefix)
 		case f.Status == gungnir.FindingOverruled:
-			return bad("finding %s is overruled in the report; only a dispute that holds overrules a finding", f.ID)
+			return bad("finding %s is overruled in the report; only a dispute that holds, or a person, overrules a finding", f.ID)
 		case f.Status == gungnir.FindingFixed && known && old.Status == gungnir.FindingOverruled:
 			// Not an error: the reviewer was not told of it. Nothing changes (see below).
 		case f.Status == gungnir.FindingFixed && (!known || !old.isOpen()):
@@ -89,9 +91,10 @@ func (b *Book) Review(attempt int, reviewer string, passed []string, report gung
 			b.put(f, attempt)
 			changes = append(changes, Change{Kind: Raised, Finding: f})
 		case r.Status == gungnir.FindingOverruled:
-			if f.Status != gungnir.FindingFixed && (f.Location != r.Location || r.CheckFailedSince) {
+			// A check that failed since reopens only what a check overruled: a person's ruling stands on no check.
+			if f.Status != gungnir.FindingFixed && (f.Location != r.Location || r.CheckFailedSince && !r.OverruledByPerson) {
 				r.Reopens++
-				r.Closed, r.OverruledBy, r.CheckFailedSince, r.Finding = 0, "", false, f
+				r.Closed, r.OverruledBy, r.CheckFailedSince, r.OverruledByPerson, r.Finding = 0, "", false, false, f
 				changes = append(changes, Change{Kind: Reopened, Finding: f, Reopens: r.Reopens})
 			}
 		case f.Status == gungnir.FindingFixed:

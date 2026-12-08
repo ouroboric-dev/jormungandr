@@ -17,10 +17,13 @@ type Record struct {
 	Closed  int `json:"closed,omitempty"`  // the attempt its source confirmed the fix; 0 while it is open
 	Reopens int `json:"reopens,omitempty"` // how many times it was reported again after it closed
 	// OverruledBy names the check that settled the implementer's dispute (its result listed the disputed test
-	// among the tests that passed); empty unless the finding is overruled. CheckFailedSince is true once that
-	// check failed in a later attempt: from then on a reviewer's repeat of the claim reopens the finding.
+	// among the tests that passed); empty unless a dispute overruled the finding. CheckFailedSince is true once
+	// that check failed in a later attempt: from then on a reviewer's repeat of the claim reopens the finding.
 	OverruledBy      string `json:"overruled_by,omitempty"`
 	CheckFailedSince bool   `json:"check_failed_since,omitempty"`
+	// OverruledByPerson is true when a person overruled the finding with a reason (OverruleByPerson), and no check
+	// did. A state saved before a person could overrule has no such field, and reads as a check's overruling.
+	OverruledByPerson bool `json:"overruled_by_person,omitempty"`
 }
 
 // Attempts is how many attempts the finding took to close, counting the one that raised it and the one
@@ -50,7 +53,7 @@ const (
 	Closed   ChangeKind = "closed"   // its source confirmed the fix, with proof
 	Reopened ChangeKind = "reopened" // reported again after it closed
 	// Overruled: the implementer's dispute held: the named check listed the test among the tests that passed (the
-	// finding_overruled event).
+	// finding_overruled event). Or a person overruled the finding with a reason: the change then says ByPerson.
 	Overruled ChangeKind = "overruled"
 	// DisputeIgnored: a dispute, or the document that held it, could not be used; Reason says why, and begins
 	// "dispute ignored: ". It changes no finding.
@@ -68,6 +71,8 @@ type Change struct {
 	// Check is the check that settled an Overruled change; Reason is the why of a DisputeIgnored one.
 	Check  string
 	Reason string
+	// ByPerson is true on an Overruled change that a person made (OverruleByPerson): Check is then empty.
+	ByPerson bool
 }
 
 func (b *Book) put(f gungnir.Finding, attempt int) *Record {
@@ -172,7 +177,7 @@ func (b *Book) CheckFailed(attempt int, check string, fs []gungnir.Finding) ([]C
 		}
 	}
 	for _, o := range b.Records {
-		if o.Status == gungnir.FindingOverruled && o.OverruledBy == check && attempt > o.Closed {
+		if o.Status == gungnir.FindingOverruled && !o.OverruledByPerson && o.OverruledBy == check && attempt > o.Closed {
 			o.CheckFailedSince = true // the check that settled the dispute no longer passes
 		}
 	}
@@ -237,6 +242,40 @@ func (b *Book) Overrule(attempt int, d gungnir.Dispute, checkProof string) ([]Ch
 		proof = string(runes[:gungnir.MaxProof])
 	}
 	r.Status, r.Proof, r.Closed = gungnir.FindingOverruled, proof, attempt
-	r.OverruledBy, r.CheckFailedSince = d.Check, false
+	r.OverruledBy, r.CheckFailedSince, r.OverruledByPerson = d.Check, false, false
 	return []Change{{Kind: Overruled, Finding: r.Finding, Check: d.Check, Attempts: r.Attempts(), Reopens: r.Reopens}}, nil
+}
+
+// personProof starts the proof of a finding that a person overruled.
+const personProof = "A person overruled it: "
+
+// OverruleByPerson applies a person's ruling to one finding (spec §4.6): the finding closes as overruled, with the
+// reason as its proof, and the book remembers that a person did it and no check. checks are the names of the loop's
+// checks. Only an open finding of a reviewer can be overruled: one whose id is in the checks' space, or whose source
+// is one of checks, is refused, because words do not overrule a check. So is a finding that is not in the book or
+// not open, and a blank reason. Nothing changes on an error.
+//
+// From then on the finding is treated as one a dispute overruled (Review): its reviewer's repeat of the claim does
+// not reopen it, unless the report gives another location. No check overruled it, so a check that fails later
+// changes nothing.
+func (b *Book) OverruleByPerson(attempt int, id, reason string, checks []string) ([]Change, error) {
+	r, ok := b.Records[id]
+	reason = strings.TrimSpace(reason)
+	switch {
+	case !ok:
+		return nil, fmt.Errorf("finding %s is not in the book", id)
+	case strings.HasPrefix(id, CheckPrefix) || slices.Contains(checks, r.Source):
+		return nil, fmt.Errorf("finding %s was raised by a check, which a person's reason can't overrule", id)
+	case !r.isOpen():
+		return nil, fmt.Errorf("finding %s is not open", id)
+	case reason == "":
+		return nil, fmt.Errorf("finding %s can't be overruled without a reason", id)
+	}
+	proof := personProof + reason
+	if runes := []rune(proof); len(runes) > gungnir.MaxProof {
+		proof = string(runes[:gungnir.MaxProof])
+	}
+	r.Status, r.Proof, r.Closed = gungnir.FindingOverruled, proof, attempt
+	r.OverruledBy, r.CheckFailedSince, r.OverruledByPerson = "", false, true
+	return []Change{{Kind: Overruled, Finding: r.Finding, ByPerson: true, Attempts: r.Attempts(), Reopens: r.Reopens}}, nil
 }
