@@ -96,6 +96,11 @@ type CheckOutcome struct {
 	// PassedTests are the ids of the tests the typed result says ran and passed (ygg.check/v1 passed_tests). A
 	// dispute holds only on a test listed here.
 	PassedTests []string
+	// Unavailable is set when the check could not run because a service that the sandbox gives it did not answer
+	// (ygg.check/v1: every failure is of the kind service, spec §9.5). It says which, in the check's words. Such an
+	// outcome judges nothing: Passed is false, and its Findings, Failed and PassedTests are not read. The loop asks
+	// for the check once more in the same attempt, and gives up with check-unavailable when it says so again.
+	Unavailable string
 }
 
 // Steps are the side effects of a loop, which Odin implements. A step that stops the loop for a budget
@@ -136,6 +141,9 @@ const (
 	ReasonBlocked    = "implementer-blocked" // the implementer answered that it could not do the work: a person decides
 	// ReasonReviewerBlocked: a reviewer answered twice in a row that it could not review the work.
 	ReasonReviewerBlocked = "reviewer-blocked"
+	// ReasonCheckUnavailable: a check could not reach a service it needs, twice in one attempt (spec §7.3). The
+	// work was not judged: no finding is raised and no attempt is used.
+	ReasonCheckUnavailable = "check-unavailable"
 )
 
 // Outcome is how a run of the loop ended.
@@ -146,6 +154,9 @@ type Outcome struct {
 	Reason string
 	Detail string
 	Open   []gungnir.Finding
+	// Escalated as check-unavailable: the check, and the service that did not answer, in the check's words.
+	Check   string
+	Service string
 	// Capped: the cap. Paused: the quota.
 	Cap   *gungnir.CapError
 	Quota *QuotaError
@@ -212,9 +223,16 @@ func ladder(ctx context.Context, cfg Config, st *State, steps Steps) (out Outcom
 	ran := map[string]CheckOutcome{} // this attempt's outcomes, by check: the disputes are settled on them
 	clear := true
 	for _, name := range cfg.Checks {
-		co, err := steps.Check(ctx, st.Attempt, name)
+		co, err := check(ctx, st, steps, name)
 		if err != nil {
 			return Outcome{}, true, err
+		}
+		if co.Unavailable != "" {
+			// The work was not judged. The attempt stands at its ladder, with its number: when a person sends
+			// it back, the checks run again on the same work, and the implementer does not.
+			o, err := escalate(st, ReasonCheckUnavailable, fmt.Sprintf("check %s could not run, twice in attempt %d: %s", name, st.Attempt, co.Unavailable))
+			o.Check, o.Service = name, co.Unavailable
+			return o, true, err
 		}
 		ran[name] = co
 		var changes []Change
@@ -263,6 +281,27 @@ func ladder(ctx context.Context, cfg Config, st *State, steps Steps) (out Outcom
 		return Outcome{Kind: Passed, Attempts: st.Attempt}, true, nil
 	}
 	return Outcome{}, false, nil
+}
+
+// check runs one check of the ladder. A check that says a service it needs did not answer is asked once more, in
+// the same attempt (spec §9.5): the first such outcome raises nothing and uses nothing. The outcome returned is
+// the last one, so one that is still Unavailable said so twice. The count is not saved: a run of the loop that
+// starts the ladder again, after a stop or a person's decision, gives each check its two tries again.
+func check(ctx context.Context, st *State, steps Steps, name string) (CheckOutcome, error) {
+	var co CheckOutcome
+	for try := 0; try < 2; try++ {
+		var err error
+		if co, err = steps.Check(ctx, st.Attempt, name); err != nil {
+			return CheckOutcome{}, err
+		}
+		if co.Passed && co.Unavailable != "" {
+			return CheckOutcome{}, fmt.Errorf("check %s says it passed and that a service did not answer (%s)", name, co.Unavailable)
+		}
+		if co.Unavailable == "" {
+			break
+		}
+	}
+	return co, nil
 }
 
 // recorded writes changes to the ledger, then saves the state that holds them.

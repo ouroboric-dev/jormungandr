@@ -29,6 +29,11 @@ The loop: build, check and fix with attempts, backoff, budgets, feedback and esc
   and as `reviewer-unreadable` otherwise.
 - Ends the loop at once when the implementer answers `blocked`: it escalates as `implementer-blocked` with
   the reason, and no check or reviewer runs for that attempt.
+- Does not judge work with a check that could not run (spec §9.5, §7.3): an outcome whose `Unavailable` names a
+  service that did not answer raises no finding and uses no attempt. The loop asks for that check once more in
+  the same attempt, and when it says so again it escalates as `check-unavailable`, with the check and the service
+  (`Outcome.Check`, `Outcome.Service`). No later rung and no reviewer runs. The attempt stands at its ladder: a
+  run of the loop after that starts the checks again on the same work, and the implementer does not run.
 - Decides what a failed session means (`Classify`, `Retrier`): a transient failure is retried with a
   backoff and is not a loop attempt, a used-up quota pauses the run, an infrastructure failure stops
   it, and anything else counts as a loop attempt (spec §12).
