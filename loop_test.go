@@ -172,8 +172,8 @@ func TestAReviewersFindingIsFixedOnlyWhenTheReviewerSaysSoWithProof(t *testing.T
 	if got := f.inputs[1].Open; len(got) != 1 || got[0].ID != "spec-1" {
 		t.Errorf("attempt 2 was given %+v", f.inputs[1])
 	}
-	if !f.ran("review 1 spec") || f.ran("review 1 quality") {
-		t.Errorf("calls = %v; quality must wait until spec has no blocking finding", f.calls)
+	if !f.ran("review 1 spec") || !f.ran("review 1 quality") {
+		t.Errorf("calls = %v; quality looks at the attempt too, whatever spec found", f.calls)
 	}
 	last := f.changes[len(f.changes)-1]
 	if last.Kind != Closed || last.Finding.ID != "spec-1" || last.Attempts != 2 || last.Finding.Proof == "" {
