@@ -22,7 +22,7 @@ const (
 // Config is what a loop is made of (spec §4.2): a bound on its attempts, and the ladder of checks and
 // reviewers that judge each one, in order, fast to slow (spec §9.5).
 type Config struct {
-	Attempts  int      // the most implementer attempts before the loop escalates; 3 by default in a graph
+	Attempts  int      // the implementer attempts before the loop escalates; 3 by default in a graph; see State.Extra
 	Checks    []string // check names, in order
 	Reviewers []string // reviewer ids, in order; all of them look at an attempt in which every check passed
 }
@@ -42,6 +42,12 @@ type State struct {
 	// the book. A reviewer is asked once about an attempt, so a round that stopped in its middle goes on with the
 	// reviewers that have not answered; and Odin reads it to say what each reviewer has seen (spec §7.3).
 	Looked map[string]int `json:"looked,omitempty"`
+	// FirstLook is the attempt in which a reviewer's report was first taken into the book: the reviewers' first look
+	// at the loop's work. 0 while no reviewer has looked.
+	FirstLook int `json:"first_look,omitempty"`
+	// Extra is the attempt the loop got beyond its bound, because the reviewers' first look came on its last attempt
+	// and raised a blocking finding (spec §4.2, §7.3). A loop gets it once: 0 while it has not.
+	Extra int `json:"extra,omitempty"`
 	// Disputes are the implementer's disputes of this attempt that the ladder has not decided yet. Rejected
 	// are those that did not hold in the latest attempt that disputed: the next attempt is told, and a loop
 	// that runs out of attempts with one of them still open escalates as disputed.
@@ -55,7 +61,9 @@ func NewState(cfg Config) *State {
 }
 
 // Extend gives an escalated loop another full set of attempts, after an operator sent the work back
-// (spec §7.3). The findings stay, and a reviewer that was unreadable is asked again.
+// (spec §7.3). The findings stay, and a reviewer that was unreadable is asked again. The first look and the extra
+// attempt stay as they were: a loop that had its extra attempt, or whose reviewers looked before, gets none in the
+// new set; one whose reviewers never looked still may, once.
 func (s *State) Extend(cfg Config) {
 	s.Limit = max(s.Limit, s.Attempt+cfg.Attempts-1)
 	s.Unreadable = nil
@@ -64,7 +72,7 @@ func (s *State) Extend(cfg Config) {
 // Reopen sends a loop back for another set of attempts after something downstream refused its work, such
 // as the merge gate (spec §4.5). A loop that passed starts a new attempt, with attempts up to the full
 // set again; one that has not finished is extended as an operator's rejection extends it. The findings
-// stay, open or closed, as they were.
+// stay, open or closed, as they were, and so do the first look and the extra attempt, as Extend keeps them.
 func (s *State) Reopen(cfg Config) {
 	if !s.Passed {
 		s.Extend(cfg)
@@ -184,7 +192,7 @@ func Run(ctx context.Context, cfg Config, st *State, steps Steps) (Outcome, erro
 				if ids := disputedBlocking(st); len(ids) > 0 {
 					return escalate(st, ReasonDisputed, disputeDetail(st, ids))
 				}
-				return escalate(st, ReasonExhausted, exhausted(st))
+				return escalate(st, ReasonExhausted, exhausted(cfg, st))
 			}
 			if err := steps.Save(st); err != nil {
 				return Outcome{}, err
@@ -286,6 +294,13 @@ func ladder(ctx context.Context, cfg Config, st *State, steps Steps) (out Outcom
 		}
 		return Outcome{Kind: Passed, Attempts: st.Attempt}, true, nil
 	}
+	if clear && st.Attempt == st.Limit && st.FirstLook == st.Attempt && st.Extra == 0 {
+		// The reviewers' first look came on the last attempt, because every attempt before it failed a check or was
+		// lost, and a blocking finding is open. The implementer has not had an attempt to answer a reviewer: the loop
+		// gets one more, once (spec §4.2, §7.3). The next boundary saves it.
+		st.Limit++
+		st.Extra = st.Limit
+	}
 	return Outcome{}, false, nil
 }
 
@@ -344,6 +359,9 @@ func review(ctx context.Context, st *State, steps Steps, rv string, passed []str
 				delete(st.Unreadable, rv)
 				if st.Looked == nil {
 					st.Looked = map[string]int{}
+				}
+				if st.FirstLook == 0 {
+					st.FirstLook = firstLook(st)
 				}
 				st.Looked[rv] = st.Attempt
 				return Outcome{}, false, recorded(st, steps, changes)
@@ -412,9 +430,26 @@ func escalate(st *State, reason, detail string) (Outcome, error) {
 	return Outcome{Kind: Escalated, Attempts: min(st.Attempt, st.Limit), Reason: reason, Detail: detail, Open: st.Book.Open()}, nil
 }
 
-func exhausted(st *State) string {
+// firstLook is the attempt of the reviewers' first look, when a reviewer's report is taken and none was before: this
+// attempt. A state saved before the first look was kept may hold earlier looks in Looked; the earliest of them
+// stands for it, so such a loop is not taken for one whose reviewers never looked.
+func firstLook(st *State) int {
+	first := st.Attempt
+	for _, a := range st.Looked {
+		if a > 0 && a < first {
+			first = a
+		}
+	}
+	return first
+}
+
+func exhausted(cfg Config, st *State) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%d attempts ended with %d blocking finding(s) open", st.Limit, len(st.Book.Blocking()))
+	if st.Extra != 0 {
+		fmt.Fprintf(&b, "; attempt %d was one more than the bound of %d attempts, given once because the reviewers first looked at attempt %d, the last within the bound",
+			st.Extra, cfg.Attempts, st.FirstLook)
+	}
 	if st.Failure != "" {
 		fmt.Fprintf(&b, "; the last session failed: %s", st.Failure)
 	}
