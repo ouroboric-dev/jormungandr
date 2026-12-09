@@ -15,6 +15,11 @@ The loop: build, check and fix with attempts, backoff, budgets, feedback and esc
 - Runs a bounded loop (`Run`): an implementer works, a ladder of checks and read-only reviewers judges
   the work, the findings that are still open go back to the next attempt, and after N attempts (3 by
   default) the loop escalates (spec §4.2, §7.3).
+- Gives one attempt more, once, when the reviewers' first look comes on the last attempt and a blocking finding is
+  open (spec §4.2, §7.3): every attempt before it failed a check or was lost, so the implementer never had an
+  attempt to answer a reviewer. `State.FirstLook` is the attempt of the reviewers' first look, and `State.Extra` the
+  attempt given beyond the bound; the detail of an `attempts-exhausted` escalation after it says so. `Extend` and
+  `Reopen` keep both, so a loop whose reviewers looked before never gets it, and no loop gets it twice.
 - Keeps the findings (`Book`). A failed check gives one finding per failure (ids `check-<name>-<12 hex>`, built by
   gleipnir): `CheckFailed` raises or reopens each and closes the open ones of that check it no longer reports;
   `CheckPassed` closes all of them. A finding closes only when its source confirms the fix: a check that
