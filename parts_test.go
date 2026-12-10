@@ -1,11 +1,13 @@
 package jormungandr
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path"
 	"slices"
 	"sort"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -73,7 +75,16 @@ func TestEveryPartParses(t *testing.T) {
 // TestEveryPartResolves proves Odin can read the library: a graph that uses all twelve steps and the loop resolves
 // through the library's own folder.
 func TestEveryPartResolves(t *testing.T) {
-	graph := `name: all
+	res, err := resolveGraph(t, allGraph(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkResolved(t, res)
+}
+
+// allGraph is a graph that uses all twelve steps and the loop; with is the loop use's extra keys.
+func allGraph(with string) string {
+	return `name: all
 version: 1.0.0
 schema: 3
 serves: [midgard-react]
@@ -86,15 +97,43 @@ nodes:
   - { id: ui-design, kind: fanout, over: ui-outline, assemble: ygg.ui/v1, parallel: 1, nodes: [{ id: ui-screen, step: jormungandr/ui-screen }] }
   - { id: plan, step: jormungandr/plan }
   - { id: reuse-review, step: jormungandr/reuse-review, reviews: plan }
-  - { id: tasks, kind: foreach, over: tasks, nodes: [{ id: implement, loop: jormungandr/implement }] }
+  - { id: tasks, kind: foreach, over: tasks, nodes: [{ id: implement, loop: jormungandr/implement` + with + ` }] }
   - { id: grade, kind: grade }
   - { id: retro, step: jormungandr/retro }
 `
+}
+
+func checkResolved(t *testing.T, res *process.Resolved) {
+	t.Helper()
+	impl := nodeByID(t, res.Flat, "implement")
+	var ids []string
+	for _, r := range impl.Reviewers {
+		ids = append(ids, r.ID)
+	}
+	if want := []string{"spec-compliance", "simplicity", "quality"}; !slices.Equal(ids, want) {
+		t.Errorf("implement's reviewers = %v, want %v, in this order", ids, want)
+	}
+	if impl.Attempts != 3 {
+		t.Errorf("implement's attempts = %d, want the loop's default 3", impl.Attempts)
+	}
+	var order []string
+	for _, n := range res.Flat.Nodes {
+		order = append(order, n.ID)
+	}
+	want := []string{"design", "spec", "conformance", "ui-outline", "ui-recipes", "ui-design", "plan", "reuse-review", "tasks", "grade", "retro"}
+	if !slices.Equal(order, want) {
+		t.Errorf("nodes = %v, want %v", order, want)
+	}
+}
+
+// resolveGraph resolves a voluspa/all graph given as text, against this library read from its own folder.
+func resolveGraph(t *testing.T, graph string) (*process.Resolved, error) {
+	t.Helper()
 	voluspa := fstest.MapFS{
 		"library.yaml":          {Data: []byte("name: voluspa\nlevels: [graphs]\n")},
 		"graphs/all/graph.yaml": {Data: []byte(graph)},
 	}
-	_, err := process.Resolve(process.Request{
+	return process.Resolve(process.Request{
 		Graph: "voluspa/all",
 		Libraries: map[string]process.Library{
 			"jormungandr": {Name: "jormungandr", FS: everyPart(t), Local: true},
@@ -102,8 +141,38 @@ nodes:
 		},
 		Switches: Switches(),
 	})
-	if err != nil {
-		t.Fatal(err)
+}
+
+// nodeByID finds a node of the flat graph, bodies of folds included.
+func nodeByID(t *testing.T, g *schema.Graph, id string) schema.Node {
+	t.Helper()
+	for _, n := range g.All() {
+		if n.ID == id {
+			return n
+		}
+	}
+	t.Fatalf("no node %q", id)
+	return schema.Node{}
+}
+
+// TestTheImplementLoopAttemptsStayInOneToTen pins the bounds of the loop's attempts parameter: 1 and 10 resolve, 0
+// and 11 are refused naming the parameter.
+func TestTheImplementLoopAttemptsStayInOneToTen(t *testing.T) {
+	graph := func(n int) string { return allGraph(fmt.Sprintf(", with: { attempts: %d }", n)) }
+	for _, n := range []int{1, 10} {
+		res, err := resolveGraph(t, graph(n))
+		if err != nil {
+			t.Fatalf("attempts %d: %v", n, err)
+		}
+		if got := nodeByID(t, res.Flat, "implement").Attempts; got != n {
+			t.Errorf("attempts %d resolved to %d", n, got)
+		}
+	}
+	for _, n := range []int{0, 11} {
+		_, err := resolveGraph(t, graph(n))
+		if err == nil || !strings.Contains(err.Error(), "attempts") {
+			t.Errorf("attempts %d: err = %v, want a refusal naming attempts", n, err)
+		}
 	}
 }
 
