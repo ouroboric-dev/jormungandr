@@ -31,7 +31,15 @@ The loop: build, check and fix with attempts, backoff, budgets, feedback and esc
 - Treats a reviewer's answer that can't be used as a failure, never a pass: an `*UnreadableError` from
   `Steps.Review`, a `blocked` report, or a report that drops a finding. It asks the reviewer once more, and
   then escalates (spec §4.6): as `reviewer-blocked`, with the reason, when the second answer was `blocked`,
-  and as `reviewer-unreadable` otherwise.
+  and as `reviewer-unreadable` otherwise. The escalation names the reviewer (`Outcome.Reviewer`).
+- Asks the reviewers of an attempt side by side when the steps let it (`SideBySide`, change
+  reviewers-side-by-side): every reviewer that has not looked at the attempt at once, each with its own open
+  findings. Nothing in the state changes while they run. Their answers are then taken one by one in the graph's
+  order, whatever order they came in, so the book and the ledger are those of the reviewers asked one after another.
+  An answer that can't be used is asked again on its own, in that order. When a reviewer ends the round (a cap, a
+  quota or an escalation), the later reviewers' answers are still taken, and the first reviewer in the graph's
+  order that ended it decides the outcome. Any other error ends the round at once. Steps without `SideBySide` have
+  their reviewers asked one after another.
 - Ends the loop at once when the implementer answers `blocked`: it escalates as `implementer-blocked` with
   the reason, and no check or reviewer runs for that attempt.
 - Does not judge work with a check that could not run (spec §9.5, §7.3): an outcome whose `Unavailable` names a
@@ -70,7 +78,7 @@ The loop: build, check and fix with attempts, backoff, budgets, feedback and esc
 
 Each attempt has two phases. In `implement`, one fresh implementer session gets the open findings and
 commits its work. In `ladder`, the checks run in order and stop at the first that fails; the reviewers
-run only when every check passed, in order, and each is told what it reported before and which checks
+run only when every check passed, side by side or in order (`SideBySide`), their reports taken in order, and each is told what it reported before and which checks
 passed. Every reviewer looks at such an attempt, whatever a reviewer before it found, so the next attempt
 gets every finding at once (spec §9.5). The loop passes when no blocker or major finding is open after the
 last of them. Its state (`State`) is plain data, saved at every boundary, so a stop for a cap or a quota, or

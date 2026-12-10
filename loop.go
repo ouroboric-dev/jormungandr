@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/ouroboric-dev/gungnir"
 	"github.com/ouroboric-dev/gungnir/schema"
@@ -24,7 +25,7 @@ const (
 type Config struct {
 	Attempts  int      // the implementer attempts before the loop escalates; 3 by default in a graph; see State.Extra
 	Checks    []string // check names, in order
-	Reviewers []string // reviewer ids, in order; all of them look at an attempt in which every check passed
+	Reviewers []string // reviewer ids, in order; all of them look at an attempt in which every check passed, side by side when the steps let them (SideBySide), their reports taken in this order
 }
 
 // State is everything a loop must remember to go on after it stops for a budget cap, a quota or a
@@ -124,7 +125,8 @@ type Steps interface {
 	Check(ctx context.Context, attempt int, name string) (CheckOutcome, error)
 	// Review runs one read-only reviewer and returns its report, read and decoded as a ygg.review/v1
 	// document: an answer that can't be read is an *UnreadableError. open is what it reported before and
-	// still holds open; passed lists the checks that passed on this attempt.
+	// still holds open; passed lists the checks that passed on this attempt. Steps that are also SideBySide take
+	// calls of it for several reviewers of one attempt at once.
 	Review(ctx context.Context, attempt int, reviewer string, open []gungnir.Finding, passed []string) (schema.Review, error)
 	// Changed says what changed in the work between the attempt the reviewer last looked at and this one, for a
 	// later look that raises a new finding (spec §4.6, Book.ReviewLater). It runs no session. known is false when
@@ -168,6 +170,8 @@ type Outcome struct {
 	Reason string
 	Detail string
 	Open   []gungnir.Finding
+	// Escalated as reviewer-unreadable or reviewer-blocked: the reviewer that ended the round.
+	Reviewer string
 	// Escalated as check-unavailable: the check, and the service that did not answer, in the check's words.
 	Check   string
 	Service string
@@ -272,18 +276,8 @@ func ladder(ctx context.Context, cfg Config, st *State, steps Steps) (out Outcom
 	if out, stop, err := settleDisputes(cfg, st, steps, ran); err != nil || stop {
 		return out, true, err
 	}
-	// Every reviewer looks at an attempt that passed its checks, whatever a reviewer before it found (spec §9.5):
-	// the next attempt gets every finding at once. One that already looked at this attempt is not asked again, so
-	// a round that stopped in its middle goes on where it stopped.
-	for _, rv := range cfg.Reviewers {
-		if !clear {
-			break
-		}
-		if st.Looked[rv] == st.Attempt {
-			continue
-		}
-		out, stop, err := review(ctx, st, steps, rv, passed)
-		if err != nil || stop {
+	if clear {
+		if out, stop, err := round(ctx, cfg, st, steps, passed); err != nil || stop {
 			return out, true, err
 		}
 	}
@@ -302,6 +296,114 @@ func ladder(ctx context.Context, cfg Config, st *State, steps Steps) (out Outcom
 		st.Extra = st.Limit
 	}
 	return Outcome{}, false, nil
+}
+
+// SideBySide is what Steps may also do (change reviewers-side-by-side): say, before a round of reviews, whether
+// reviewers, those of the round in the graph's order, may be asked at the same time. Steps that say yes take calls of
+// Review from several goroutines at once, one for each reviewer, and no call of another step meanwhile. Steps without
+// it have their reviewers asked one after another.
+type SideBySide interface {
+	SideBySide(attempt int, reviewers []string) bool
+}
+
+// reply is a reviewer's answer to one ask: its report, or the error of its session.
+type reply struct {
+	report schema.Review
+	err    error
+}
+
+// round asks the reviewers of an attempt whose checks all passed. Every reviewer looks at it, whatever a reviewer
+// before it found (spec §9.5): the next attempt gets every finding at once. One that already looked at this attempt is
+// not asked again, so a round that stopped in its middle goes on where it stopped. stop is true when the loop ends
+// here.
+//
+// When the steps let them (SideBySide), the reviewers that have not looked are asked at the same time, each with what
+// it is given today: its own open findings and the checks that passed. Nothing in st changes while they run. Then
+// their answers are taken one by one in the graph's order, whatever order they came in, so the book and the ledger
+// are those of the reviewers asked one after another. An answer that can't be used is asked again on its own, in that
+// order (review). When a reviewer ends the round, for a cap, a quota or an escalation, the later reviewers' answers
+// are still taken (late), and the outcome is that of the first reviewer, in the graph's order, that ended it. Any
+// other error ends the round at once.
+func round(ctx context.Context, cfg Config, st *State, steps Steps, passed []string) (out Outcome, stop bool, err error) {
+	var pending []string
+	for _, rv := range cfg.Reviewers {
+		if st.Looked[rv] != st.Attempt {
+			pending = append(pending, rv)
+		}
+	}
+	sb, ok := steps.(SideBySide)
+	if !ok || len(pending) < 2 || !sb.SideBySide(st.Attempt, slices.Clone(pending)) {
+		for _, rv := range pending {
+			if out, stop, err := review(ctx, st, steps, rv, passed, nil); err != nil || stop {
+				return out, true, err
+			}
+		}
+		return Outcome{}, false, nil
+	}
+	replies := make([]reply, len(pending))
+	var wg sync.WaitGroup
+	for i, rv := range pending {
+		open := st.Book.OpenFrom(rv)
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			r, err := steps.Review(ctx, st.Attempt, rv, open, slices.Clone(passed))
+			replies[i] = reply{r, err}
+		}()
+	}
+	wg.Wait()
+	var ended *Outcome
+	for i, rv := range pending {
+		if ended != nil {
+			if err := late(ctx, st, steps, rv, passed, replies[i]); err != nil {
+				return Outcome{}, true, err
+			}
+			continue
+		}
+		out, stop, err := review(ctx, st, steps, rv, passed, &replies[i])
+		switch {
+		case err != nil:
+			return Outcome{}, true, err
+		case stop:
+			ended = &out
+		}
+	}
+	if ended != nil {
+		return *ended, true, nil
+	}
+	return Outcome{}, false, nil
+}
+
+// late takes the answer of reviewer rv after an earlier reviewer of the round ended it. A report that can be used is
+// taken; an answer that can't counts, as one in a row, and the reviewer is not asked again here: it is after the
+// person's decision or the resume. A cap or a quota changes nothing: the round's outcome is the earlier reviewer's. Any
+// other error is returned: the steps' own, which the loop never drops.
+func late(ctx context.Context, st *State, steps Steps, rv string, passed []string, r reply) error {
+	var af *AgentFailure
+	var ue *UnreadableError
+	var q *QuotaError
+	_, isCap := IsCap(r.err)
+	switch {
+	case r.err == nil && r.report.Blocked == nil:
+		changes, err := take(ctx, st, steps, rv, passed, gungnir.Report{Findings: r.report.Findings})
+		var re *ReportError
+		switch {
+		case err == nil:
+			return looked(st, steps, rv, changes)
+		case !errors.As(err, &re):
+			return err
+		}
+	case r.err == nil, errors.As(r.err, &ue), errors.As(r.err, &af):
+	case isCap, errors.As(r.err, &q):
+		return nil
+	default:
+		return r.err
+	}
+	if st.Unreadable == nil {
+		st.Unreadable = map[string]int{}
+	}
+	st.Unreadable[rv]++
+	return steps.Save(st)
 }
 
 // check runs one check of the ladder. A check that says a service it needs did not answer is asked once more, in
@@ -338,9 +440,17 @@ func recorded(st *State, steps Steps, changes []Change) error {
 // session that failed. Neither runs the implementer again. Twice in a row, the loop escalates (spec §4.6): as
 // reviewer-blocked when the second answer said it was blocked, with its reason, and as reviewer-unreadable
 // otherwise. stop is true when the loop ends here.
-func review(ctx context.Context, st *State, steps Steps, rv string, passed []string) (out Outcome, stop bool, err error) {
+//
+// first, when set, is the reviewer's answer to the round's ask, which ran beside the others' (round): it is used in
+// place of the first ask.
+func review(ctx context.Context, st *State, steps Steps, rv string, passed []string, first *reply) (out Outcome, stop bool, err error) {
 	for {
-		report, err := steps.Review(ctx, st.Attempt, rv, st.Book.OpenFrom(rv), passed)
+		var report schema.Review
+		if first != nil {
+			report, err, first = first.report, first.err, nil
+		} else {
+			report, err = steps.Review(ctx, st.Attempt, rv, st.Book.OpenFrom(rv), passed)
+		}
 		var af *AgentFailure
 		var ue *UnreadableError
 		var why error
@@ -356,15 +466,7 @@ func review(ctx context.Context, st *State, steps Steps, rv string, passed []str
 				return Outcome{}, true, rerr // the step that says what changed failed: the report is not taken
 			}
 			if rerr == nil {
-				delete(st.Unreadable, rv)
-				if st.Looked == nil {
-					st.Looked = map[string]int{}
-				}
-				if st.FirstLook == 0 {
-					st.FirstLook = firstLook(st)
-				}
-				st.Looked[rv] = st.Attempt
-				return Outcome{}, false, recorded(st, steps, changes)
+				return Outcome{}, false, looked(st, steps, rv, changes)
 			}
 			why = rerr
 		case errors.As(err, &ue):
@@ -386,12 +488,29 @@ func review(ctx context.Context, st *State, steps Steps, rv string, passed []str
 		case st.Unreadable[rv] < 2:
 		case blocked != "":
 			o, err := escalate(st, ReasonReviewerBlocked, fmt.Sprintf("reviewer %s is blocked: %s", rv, blocked))
+			o.Reviewer = rv
 			return o, true, err
 		default:
 			o, err := escalate(st, ReasonUnreadable, fmt.Sprintf("reviewer %s gave an answer that can't be used twice in a row; the last time: %v", rv, why))
+			o.Reviewer = rv
 			return o, true, err
 		}
 	}
+}
+
+// looked records that reviewer rv's report of this attempt was taken, with changes, its changes to the book: the count
+// of its answers that could not be used starts again, and the attempt is the one it last looked at. Then it writes
+// the changes to the ledger and saves the state.
+func looked(st *State, steps Steps, rv string, changes []Change) error {
+	delete(st.Unreadable, rv)
+	if st.Looked == nil {
+		st.Looked = map[string]int{}
+	}
+	if st.FirstLook == 0 {
+		st.FirstLook = firstLook(st)
+	}
+	st.Looked[rv] = st.Attempt
+	return recorded(st, steps, changes)
 }
 
 // take puts a reviewer's report into the book. A look after the reviewer's first is a later look (spec §4.6): when
