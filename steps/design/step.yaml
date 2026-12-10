@@ -1,0 +1,9 @@
+name: design
+version: 1.0.0
+role: planner
+prompt: prompt.md
+scratch: true
+input: [brief, decisions, rejection, date]
+output: ygg.design/v1
+max_turns: 30
+timeout: 20m

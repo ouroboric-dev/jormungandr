@@ -1,0 +1,10 @@
+name: ui-screen
+version: 1.0.0
+role: designer
+prompt: prompt.md
+scratch: true
+input: [design_input, ui-outline, ui-recipes, earlier_ui, rejection, date]
+output: ygg.ui-screen/v1
+max_tokens: 300000
+max_turns: 30
+timeout: 15m

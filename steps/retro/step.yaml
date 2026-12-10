@@ -1,0 +1,10 @@
+name: retro
+version: 1.0.0
+role: retrospective
+prompt: prompt.md
+scratch: true
+skills: [retro]
+input: [record]
+output: ygg.retro/v1
+max_turns: 40
+timeout: 30m

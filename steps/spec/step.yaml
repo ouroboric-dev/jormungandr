@@ -1,0 +1,9 @@
+name: spec
+version: 1.0.0
+role: planner
+prompt: prompt.md
+scratch: true
+input: [design, decisions, brief, realm_rules, rejection, refusal, date]
+output: ygg.spec/v1
+max_turns: 40
+timeout: 30m

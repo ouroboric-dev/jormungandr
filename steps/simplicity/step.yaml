@@ -1,0 +1,9 @@
+name: simplicity
+version: 1.0.0
+role: reviewer
+prompt: prompt.md
+input: [task, change, open_findings, check_results, rejection]
+output: ygg.review/v1
+skills: [ponytail-review]
+max_turns: 20
+timeout: 10m
