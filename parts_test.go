@@ -113,6 +113,14 @@ func checkResolved(t *testing.T, res *process.Resolved) {
 	if want := []string{"spec-compliance", "simplicity", "quality"}; !slices.Equal(ids, want) {
 		t.Errorf("implement's reviewers = %v, want %v, in this order", ids, want)
 	}
+	for _, r := range impl.Reviewers {
+		if r.MaxTurns != 30 {
+			t.Errorf("reviewer %s: max_turns = %d, want 30", r.ID, r.MaxTurns)
+		}
+	}
+	if impl.MaxTurns != 60 {
+		t.Errorf("implement's max_turns = %d, want 60", impl.MaxTurns)
+	}
 	if impl.Attempts != 3 {
 		t.Errorf("implement's attempts = %d, want the loop's default 3", impl.Attempts)
 	}
@@ -176,7 +184,7 @@ func TestTheImplementLoopAttemptsStayInOneToTen(t *testing.T) {
 	}
 }
 
-func TestTheImplementLoopExposesAttemptsAndReviewersOnly(t *testing.T) {
+func TestTheImplementLoopExposesTurnsAttemptsAndReviewersOnly(t *testing.T) {
 	loop := path.Join("loops", "implement", "loop.yaml")
 	l, err := schema.ParseLoop(loop, readFile(t, loop))
 	if err != nil {
@@ -187,7 +195,7 @@ func TestTheImplementLoopExposesAttemptsAndReviewersOnly(t *testing.T) {
 		names = append(names, n)
 	}
 	sort.Strings(names)
-	if !slices.Equal(names, []string{"attempts", "reviewers"}) {
+	if !slices.Equal(names, []string{"attempts", "reviewers", "turns"}) {
 		t.Fatalf("parameters = %v", names)
 	}
 	if l.Implementer != schema.LoopImplementerLeaf || l.Output != "ygg.implement/v1" {
@@ -203,3 +211,68 @@ func TestThereAreNoSwitchesYet(t *testing.T) {
 		t.Fatalf("Switches() = %v, want none", got)
 	}
 }
+
+// turnDefaults are the caps the steps and the loop resolve with when nothing sets `turns` (the change "a step's turn
+// cap is a parameter"): the legacy pack's written caps, and 30 for the three reviewers.
+var turnDefaults = map[string]int{
+	"design": 30, "spec": 40, "conformance": 15, "plan": 40, "reuse-review": 15, "ui-outline": 25, "ui-recipes": 25,
+	"ui-screen": 30, "retro": 40, "implement": 60, "spec-compliance": 30, "simplicity": 30, "quality": 30,
+}
+
+// TestEveryStepAndTheLoopExposeTurns proves each of the 12 steps and the loop resolve with max_turns equal to their
+// turns default, the three reviewers at 30, and that the process record lists each turns parameter from a part.
+func TestEveryStepAndTheLoopExposeTurns(t *testing.T) {
+	res, err := resolveGraph(t, allGraph(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	impl := nodeByID(t, res.Flat, "implement")
+	got := map[string]int{"implement": impl.MaxTurns}
+	for _, r := range impl.Reviewers {
+		got[r.ID] = r.MaxTurns
+	}
+	for id := range turnDefaults {
+		if id != "implement" && !slices.Contains([]string{"spec-compliance", "simplicity", "quality"}, id) {
+			got[id] = nodeByID(t, res.Flat, id).MaxTurns
+		}
+	}
+	for id, want := range turnDefaults {
+		if got[id] != want {
+			t.Errorf("%s: max_turns = %d, want %d", id, got[id], want)
+		}
+		var found []schema.ProcessParam
+		for _, p := range res.Record.Params {
+			if strings.HasSuffix(p.Path, "."+id+".turns") || p.Path == id+".turns" {
+				found = append(found, p)
+			}
+		}
+		if len(found) != 1 || found[0].Layer != "part" || fmt.Sprint(found[0].Value) != fmt.Sprint(want) {
+			t.Errorf("%s: record params = %+v, want one turns = %d from layer part (all: %+v)", id, found, want, res.Record.Params)
+		}
+	}
+}
+
+// TestEveryTurnsParameterIsACountFromOneTo200 pins the shape of each declared turns parameter.
+func TestEveryTurnsParameterIsACountFromOneTo200(t *testing.T) {
+	check := func(file string, params map[string]schema.Param) {
+		p, ok := params["turns"]
+		if !ok || p.Kind != schema.ParamCount || p.Min == nil || *p.Min != 1 || p.Max == nil || *p.Max != 200 || p.Sets != "max_turns" {
+			t.Errorf("%s: turns = %+v", file, p)
+		}
+	}
+	for _, name := range twelveSteps {
+		file := path.Join("steps", name, "step.yaml")
+		s, err := schema.ParseStep(file, readFile(t, file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		check(file, s.Params)
+	}
+	l, err := schema.ParseLoop(loopFile, readFile(t, loopFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(loopFile, l.Params)
+}
+
+var loopFile = path.Join("loops", "implement", "loop.yaml")
