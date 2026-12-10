@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"path"
+	"strings"
 	"testing"
 )
 
@@ -14,7 +15,7 @@ var promptHashes = []struct{ step, legacy, sha256 string }{
 	{"design", "design.md", "a38e7b6197460e46e92ac51bba71c377d95804bdd4f4c489a65149d15a1f6122"},
 	{"spec", "spec.md", "f9cc47a5af102afda32c6b94c638a2948c98e4bc7f3ffd134756833cf25b9e21"},
 	{"conformance", "conformance.md", "e2bd0d7cf85313bb817580cdbdf04f158149e7b233377efff11128d323b917c4"},
-	{"plan", "plan.md", "ffb0a93ad9a69efeeaefacf964c61a164f991f158e330e7da8e3165759a23b45"},
+	{"plan", "plan.md", "1219adeb500e38629aa898297a070b02945c72ce19fcd82b8a67e39805878180"},
 	{"reuse-review", "reuse-review.md", "bc4c236cbc7866171918578b47621f6fc67c63315b9afe3735317b89f296667a"},
 	{"ui-outline", "ui-outline.md", "64d8e27f661de976c1a963ae20aa197fd35d1d61e84d8c063c5c7458cfe0148e"},
 	{"ui-recipes", "ui-recipes.md", "59231c0964b25d158cb9cb0aa0dd9c5875d4422a672bf09df82aeeb73ccc1bee"},
@@ -37,5 +38,16 @@ func TestEachPromptIsTheLegacyPromptByteForByte(t *testing.T) {
 				"both must change together: change that file the same way and update both repos' hash tables",
 				file, got, p.sha256, p.legacy)
 		}
+	}
+}
+
+// TestThePlanPromptNamesTheAPIPathRule: the planner writes every contract path under /api/, the path the API serves
+// and the web server forwards unchanged (change 2026-12-10-api-seam, AS-T06; Yggdrasil spec §9.3).
+func TestThePlanPromptNamesTheAPIPathRule(t *testing.T) {
+	plan := strings.Join(strings.Fields(string(readFile(t, path.Join("steps", "plan", "prompt.md")))), " ")
+	want := "Every path of the contract starts with `/api/`, and the API serves it at exactly that path: the web server " +
+		"forwards `/api/...` to the API unchanged."
+	if !strings.Contains(plan, want) {
+		t.Errorf("steps/plan/prompt.md lacks %q", want)
 	}
 }
