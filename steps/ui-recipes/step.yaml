@@ -1,0 +1,11 @@
+name: ui-recipes
+version: 1.0.0
+role: planner
+prompt: prompt.md
+scratch: true
+when: ui-realm
+input: [spec, design_input, earlier_ui, ui-outline, rejection]
+output: ygg.ui-recipes/v1
+max_tokens: 200000
+max_turns: 25
+timeout: 15m

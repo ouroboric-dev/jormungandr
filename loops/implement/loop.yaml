@@ -1,0 +1,19 @@
+name: implement
+version: 1.0.0
+implementer: leaf
+role: implementer
+input: [task, ui-design, api_contract, open_findings, check_results, rejection, refusal]
+output: ygg.implement/v1
+max_turns: 60
+timeout: 30m
+params:
+  attempts:
+    kind: count
+    default: 3
+    min: 1
+    max: 10
+    sets: attempts
+  reviewers:
+    kind: steps
+    default: [jormungandr/spec-compliance, jormungandr/simplicity, jormungandr/quality]
+    sets: reviewers

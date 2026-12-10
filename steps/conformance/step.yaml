@@ -1,0 +1,9 @@
+name: conformance
+version: 1.0.0
+role: reviewer
+prompt: prompt.md
+scratch: true
+input: [spec, design, decisions]
+output: ygg.conformance/v1
+max_turns: 15
+timeout: 20m
