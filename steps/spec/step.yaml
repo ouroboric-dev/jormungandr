@@ -5,5 +5,11 @@ prompt: prompt.md
 scratch: true
 input: [design, decisions, brief, realm_rules, rejection, refusal, date]
 output: ygg.spec/v1
-max_turns: 40
 timeout: 30m
+params:
+  turns:
+    kind: count
+    default: 40
+    min: 1
+    max: 200
+    sets: max_turns
