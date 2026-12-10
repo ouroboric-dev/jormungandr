@@ -60,7 +60,9 @@ Each task is one object. This is a task, with the placeholders in angle brackets
   design, not the spec, not the other leaves. Put into the task everything it needs: the behaviour, the exact
   routes, fields, status codes and messages, the files or components to change, the limits and the errors.
   When a task changes the API's contract, give the full text of the OpenAPI addition in `contract`. When a web
-  task calls a route, give the same text, so it can copy the contract exactly.
+  task calls a route, give the same text, so it can copy the contract exactly. Every path of the contract starts
+  with `/api/`, and the API serves it at exactly that path: the web server forwards `/api/...` to the API
+  unchanged.
 - **The contract text says each thing once.** A body that two operations share is written once in the contract
   text, under `components/schemas`, and each operation references it. A task's words do not repeat the fields that
   its contract text gives: a task whose words and contract text disagree cannot be built.
