@@ -4,7 +4,6 @@ implementer: leaf
 role: implementer
 input: [task, ui-design, api_contract, open_findings, check_results, rejection, refusal]
 output: ygg.implement/v1
-timeout: 30m
 params:
   turns:
     kind: count
@@ -12,6 +11,10 @@ params:
     min: 1
     max: 200
     sets: max_turns
+  timeout:
+    kind: duration
+    default: 30m
+    sets: timeout
   attempts:
     kind: count
     default: 3

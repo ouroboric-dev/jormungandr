@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/ouroboric-dev/gungnir/process"
 	"github.com/ouroboric-dev/gungnir/schema"
@@ -117,9 +118,15 @@ func checkResolved(t *testing.T, res *process.Resolved) {
 		if r.MaxTurns != 30 {
 			t.Errorf("reviewer %s: max_turns = %d, want 30", r.ID, r.MaxTurns)
 		}
+		if r.Timeout != schema.Duration(15*time.Minute) {
+			t.Errorf("reviewer %s: timeout = %v, want 15m", r.ID, time.Duration(r.Timeout))
+		}
 	}
 	if impl.MaxTurns != 60 {
 		t.Errorf("implement's max_turns = %d, want 60", impl.MaxTurns)
+	}
+	if impl.Timeout != schema.Duration(30*time.Minute) {
+		t.Errorf("implement's timeout = %v, want 30m", time.Duration(impl.Timeout))
 	}
 	if impl.Attempts != 3 {
 		t.Errorf("implement's attempts = %d, want the loop's default 3", impl.Attempts)
@@ -195,7 +202,7 @@ func TestTheImplementLoopExposesTurnsAttemptsAndReviewersOnly(t *testing.T) {
 		names = append(names, n)
 	}
 	sort.Strings(names)
-	if !slices.Equal(names, []string{"attempts", "reviewers", "turns"}) {
+	if !slices.Equal(names, []string{"attempts", "reviewers", "timeout", "turns"}) {
 		t.Fatalf("parameters = %v", names)
 	}
 	if l.Implementer != schema.LoopImplementerLeaf || l.Output != "ygg.implement/v1" {
@@ -276,3 +283,68 @@ func TestEveryTurnsParameterIsACountFromOneTo200(t *testing.T) {
 }
 
 var loopFile = path.Join("loops", "implement", "loop.yaml")
+
+// timeoutDefaults are the time limits the steps and the loop resolve with when nothing sets `timeout` (the change "each
+// step's time limit is a parameter"): the legacy pack's written limits, and 15m for the three reviewers.
+var timeoutDefaults = map[string]time.Duration{
+	"design": 20 * time.Minute, "spec": 30 * time.Minute, "conformance": 20 * time.Minute, "plan": 30 * time.Minute,
+	"reuse-review": 10 * time.Minute, "ui-outline": 15 * time.Minute, "ui-recipes": 15 * time.Minute,
+	"ui-screen": 15 * time.Minute, "retro": 30 * time.Minute, "implement": 30 * time.Minute,
+	"spec-compliance": 15 * time.Minute, "simplicity": 15 * time.Minute, "quality": 15 * time.Minute,
+}
+
+// TestEveryStepAndTheLoopExposeTimeout proves each of the 12 steps and the loop resolve with a Timeout equal to their
+// timeout default, and that the process record lists each timeout parameter from a part.
+func TestEveryStepAndTheLoopExposeTimeout(t *testing.T) {
+	res, err := resolveGraph(t, allGraph(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	impl := nodeByID(t, res.Flat, "implement")
+	got := map[string]time.Duration{"implement": time.Duration(impl.Timeout)}
+	for _, r := range impl.Reviewers {
+		got[r.ID] = time.Duration(r.Timeout)
+	}
+	for id := range timeoutDefaults {
+		if _, ok := got[id]; !ok {
+			got[id] = time.Duration(nodeByID(t, res.Flat, id).Timeout)
+		}
+	}
+	for id, want := range timeoutDefaults {
+		if got[id] != want {
+			t.Errorf("%s: timeout = %v, want %v", id, got[id], want)
+		}
+		var found []schema.ProcessParam
+		for _, p := range res.Record.Params {
+			if strings.HasSuffix(p.Path, "."+id+".timeout") || p.Path == id+".timeout" {
+				found = append(found, p)
+			}
+		}
+		if len(found) != 1 || found[0].Layer != "part" || fmt.Sprint(found[0].Value) != strings.TrimSuffix(want.String(), "0s") {
+			t.Errorf("%s: record params = %+v, want one timeout = %v from layer part (all: %+v)", id, found, want, res.Record.Params)
+		}
+	}
+}
+
+// TestEveryTimeoutParameterIsADuration pins the shape of each declared timeout parameter.
+func TestEveryTimeoutParameterIsADuration(t *testing.T) {
+	check := func(file string, params map[string]schema.Param) {
+		p, ok := params["timeout"]
+		if !ok || p.Kind != schema.ParamDuration || p.Sets != "timeout" {
+			t.Errorf("%s: timeout = %+v", file, p)
+		}
+	}
+	for _, name := range twelveSteps {
+		file := path.Join("steps", name, "step.yaml")
+		s, err := schema.ParseStep(file, readFile(t, file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		check(file, s.Params)
+	}
+	l, err := schema.ParseLoop(loopFile, readFile(t, loopFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(loopFile, l.Params)
+}

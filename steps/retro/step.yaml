@@ -6,7 +6,6 @@ scratch: true
 skills: [retro]
 input: [record]
 output: ygg.retro/v1
-timeout: 30m
 params:
   turns:
     kind: count
@@ -14,3 +13,7 @@ params:
     min: 1
     max: 200
     sets: max_turns
+  timeout:
+    kind: duration
+    default: 30m
+    sets: timeout

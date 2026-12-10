@@ -7,7 +7,6 @@ when: ui-realm
 input: [spec, design_input, earlier_ui, decisions, rejection, date]
 output: ygg.ui-outline/v1
 max_tokens: 200000
-timeout: 15m
 params:
   turns:
     kind: count
@@ -15,3 +14,7 @@ params:
     min: 1
     max: 200
     sets: max_turns
+  timeout:
+    kind: duration
+    default: 15m
+    sets: timeout

@@ -4,7 +4,6 @@ role: reviewer
 prompt: prompt.md
 input: [task, ui-design, change, open_findings, check_results, screens, rejection]
 output: ygg.review/v1
-timeout: 10m
 params:
   turns:
     kind: count
@@ -12,3 +11,7 @@ params:
     min: 1
     max: 200
     sets: max_turns
+  timeout:
+    kind: duration
+    default: 15m
+    sets: timeout
