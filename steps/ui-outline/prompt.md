@@ -73,6 +73,10 @@ The typed output of the contract `ygg.ui-outline/v1`, drafted in `out/ui-outline
      and write no `style`, no `<script>` and no `<main>`.
    - A link to a screen is `<id>.html`. Name the logo by its file of light mode, `logo/logo.svg`: Odin shows the
      file of the mode. Write no `aria-current`: Odin marks the link to the page's own screen.
+   - An icon is one of the company's: the files of icons/ in the design system's folder. Name it with an empty
+     `<svg data-icon="menu"/>` (with `aria-label` when no text says what it means): the theme switch (sun and moon),
+     the menu, a status, a password's reveal, an action beside a value. You never draw an icon and name only one the
+     folder has. If there is no icons/ folder, the company has no icon set: name none.
    - Odin checks each shell against the design input when you submit, and a refused shell sends the outline back.
 5. **The product's own components**, by name and purpose. Make one only when no base component does the job, such as
    a photo grid or a viewer. A component is named here and listed by each screen that uses it; no component is listed

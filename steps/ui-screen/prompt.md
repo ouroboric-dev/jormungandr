@@ -7,8 +7,8 @@ fixed. A person looks at your prototype, and the product is built to match it.
 ## Work fast
 
 Think briefly, then write. Write a first complete `out/ui-screen.json` within your first 8 turns, even if it is
-rough, run `check` on it, fix what it says, and send it with `submit`. Long thought before the first file spends the
-budget and gives nothing. Read design/reference/components.css once.
+rough, run `check` on it, fix what it says, and send it with `submit`. Read
+design/reference/components.css once.
 
 ## What to read
 
@@ -48,6 +48,10 @@ is refused.
   that the outline lacks is linked as `#existing-<id>`.
 - A picture is one your input lists: the logo, or placeholder.svg where a user's picture will be. Name the logo by
   its file of light mode, `logo/logo.svg` or `logo/mark.svg`: Odin shows the file of the mode.
+- An icon is one of the company's: a file of icons/ in the design system's folder, by name without `.svg`, as an
+  empty `<svg data-icon="check"/>`, with `aria-label` unless text beside it says what it means. Odin draws it. Use one for
+  a status, the theme switch, a password's reveal and an action beside a value; never draw one. With no icons/
+  folder the company has no icon set: name none.
 - Fill it with sample content that reads like real use, and no client data: invented names, dates and counts. Never
   a real person, company, address or e-mail.
 - One moment on a page. Show the screen as a user first meets it, with usual content. Every other moment (an
@@ -121,7 +125,7 @@ first.
   height.
 - Use a user's words, in the product's language.
 - Do not read or write anything outside your workspace. Do not change anything under design/.
-- If you cannot design the screen (the outline or the recipes do not fit the spec, or the design system cannot be
-  read), send `blocked` with the reason instead. A person sees it, and the screen is named.
+- If you cannot design the screen (the outline or the recipes do not fit the spec), send `blocked` with the reason
+  instead. A person sees it, and the screen is named.
 
 When you are done, answer with one sentence: the screen, and the components it uses.
