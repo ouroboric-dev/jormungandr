@@ -80,24 +80,33 @@ that no pattern matches is refused, and so is an "I call" of an operation that i
 
 In the browser, through the web app:
 
-- `I open the home page`: the browser opens the web app's first page.
+- `I open the home page`: the browser opens the web app's home page, at its address `/`.
 - `I choose {string}`: clicks the first visible control whose exact accessible name is the text: a button, link,
   tab, menu item, option, checkbox, radio or switch.
-- `I enter {string} in {string}`: types the first text into the field whose exact label is the second.
-- `the page says {string}`: a visible text of the page holds the text.
+- `I enter {string} in {string}`: fills the field whose exact label is the second text with the first, in place of
+  what it held.
+- `the page says {string}`: a visible text of the page contains the text, in any case and with its spaces taken
+  together: "Version 0.1.0" passes on a page that shows "version 0.1.0 is running". Quote the whole text the
+  UI design shows, so it cannot pass on another text.
 - `no {string} control shows`: no visible control has that exact accessible name. It waits for the page first: for
   the page to load and its requests to end.
-- `{string} still holds {string}`: the field whose exact label is the first text holds the second.
+- `{string} still holds {string}`: the field whose exact label is the first text holds exactly the second: the
+  same words and the same case, no more and no less.
 
 Against the API's own port:
 
-- `I call {string}`: calls the operation of the contract whose `operationId` is the text, with no body.
-- `I call {string} with:`: the same, with the doc string as the request's body, which is JSON.
+- `I call {string}`: calls the operation of the contract whose `operationId` is the text, with no body. Any status
+  is an answer, and a redirect is not followed.
+- `I call {string} with:`: the same, with the doc string as the request's body. The body must be JSON, after its
+  values are put in, or the step fails.
 - `the answer is {int}`: the last answer's status is the number.
-- `the answer is {int} {string}`: the last answer's status is the number, and its reason code is the text: the
-  reason code of the contract's error answer, at the top of the body or one level down.
+- `the answer is {int} {string}`: the last answer's status is the number, and a string of its JSON body, at the
+  top of the body or one level down, is exactly the text. Write the reason code that the contract gives that
+  answer.
 - `I keep {string} as {string}`: keeps a value of the last answer's JSON body under a name. The first text is a
-  dotted path into the body: `id`, `gallery.id`, `items.0.id`. Name it with letters and digits.
+  dotted path into the body: `id`, `gallery.id`, `items.0.id`. The value there must be a string, a number or a
+  boolean, or the step fails: an object, a list, null and nothing at all fail it. The name is letters, digits and
+  `_`, and does not start with a digit: `galleryId`, `gallery_id`.
 
 The values in a quoted argument and in a doc string:
 
@@ -106,8 +115,10 @@ The values in a quoted argument and in a doc string:
   product, and another run's data is still there.
 - `{name}` is the value kept as `name` by an earlier "I keep" of the scenario.
 - A path parameter `{p}` of an operation's path takes the value kept as `p`. Keep it, with that very name, before
-  you call the operation.
-- Any other `{` and a word and `}` fails the step. A JSON body is safe: `{"title"` is not a name.
+  you call the operation, or the call fails.
+- Any other `{name}` fails the step: a name of letters, digits and `_`, not starting with a digit, in braces, that is
+  neither `{run}` nor kept. Other text in braces stays as it is: `{gallery-id}`, `{1x}` and a JSON body's
+  `{"title"` are not names.
 - Gherkin reads three double quotes in a row as the end of a doc string, and changes an escaped `\"\"\"` in a body.
   Never write three double quotes in a row in a body.
 

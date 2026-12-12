@@ -11,6 +11,7 @@ import (
 
 	"github.com/ouroboric-dev/gungnir/process"
 	"github.com/ouroboric-dev/gungnir/schema"
+	"go.yaml.in/yaml/v3"
 )
 
 // The parts of a graph with scenarios (change 2026-12-12-binding-contract-and-scenarios, CS-T12): the step scenarios
@@ -254,7 +255,9 @@ var scenariosPromptWords = []string{
 	"exactly as your input `ui-design` names them",
 	// the steps' meaning
 	"`{run}`", "one value for each run of a scenario", "I keep", "dotted path", "path parameter",
-	"Any other `{`", "exact accessible name", "exact label", "waits for the page", "is not the browser's",
+	"Any other `{name}` fails the step", "stays as it is", "exact accessible name", "exact label", "holds exactly",
+	"in any case", "a string, a number or a boolean", "does not start with a digit", "waits for the page",
+	"is not the browser's",
 	`\"\"\"`,
 	// what the scenarios are
 	"tests one rule", "unattended", "a scenario no task can unblock", "Example Studio",
@@ -272,8 +275,11 @@ func TestTheScenariosPromptTeachesTheRules(t *testing.T) {
 	}
 }
 
-// realmStepPatterns reads the web realm's step patterns, as copied into testdata from midgard-react's
-// devcontainer/checks/scenarios/steps.txt (CS-T14).
+// realmStepPatterns reads the web realm's step patterns from testdata/scenarios/steps.txt: a byte-for-byte copy of
+// midgard-react's devcontainer/checks/scenarios/steps.txt at 233f8791dc76cc173c34a1aa70286b829be1ec70 (CS-T14,
+// midgard-react#65). Its own header speaks of the realm's folder, where steps.js sits beside it; here it stands alone.
+// A change to the realm's patterns must be copied here, and the prompt's list of steps follows it
+// (TestTheScenariosPromptShowsExactlyTheRealmsStepPatterns).
 func realmStepPatterns(t *testing.T) []schema.StepPattern {
 	t.Helper()
 	patterns, err := schema.ParseStepPatterns(string(readFile(t, path.Join("testdata", "scenarios", "steps.txt"))))
@@ -283,15 +289,91 @@ func realmStepPatterns(t *testing.T) []schema.StepPattern {
 	return patterns
 }
 
-// TestTheScenariosPromptShowsEveryStepPattern: the prompt gives each of the realm's patterns, in backticks, with
-// what it does.
-func TestTheScenariosPromptShowsEveryStepPattern(t *testing.T) {
-	prompt := promptOf(t, "scenarios")
-	for _, p := range realmStepPatterns(t) {
-		if !strings.Contains(prompt, "`"+p.String()+"`") {
-			t.Errorf("steps/scenarios/prompt.md does not show the step pattern `%s`", p)
+// promptStepPatterns returns the patterns the prompt's list of steps shows: each item "- `pattern`: ..." between the
+// heading "### The steps" and the paragraph on values.
+func promptStepPatterns(prompt string) []string {
+	start := strings.Index(prompt, "### The steps\n")
+	end := strings.Index(prompt, "The values in a quoted argument")
+	if start < 0 || end < start {
+		return nil
+	}
+	var shown []string
+	for _, m := range regexp.MustCompile("(?m)^- `([^`]+)`:").FindAllStringSubmatch(prompt[start:end], -1) {
+		shown = append(shown, m[1])
+	}
+	return shown
+}
+
+// stepPatternDrift lists how the prompt's patterns differ from the realm's: one the prompt lacks, and one it shows
+// that the realm does not have.
+func stepPatternDrift(shown []string, realm []schema.StepPattern) []string {
+	var want, problems []string
+	for _, p := range realm {
+		want = append(want, p.String())
+		if !slices.Contains(shown, p.String()) {
+			problems = append(problems, fmt.Sprintf("the prompt does not show the step pattern `%s`", p))
 		}
 	}
+	for _, p := range shown {
+		if !slices.Contains(want, p) {
+			problems = append(problems, fmt.Sprintf("the prompt shows the step pattern `%s`, which the realm does not have", p))
+		}
+	}
+	if len(shown) != len(want) && len(problems) == 0 {
+		problems = append(problems, fmt.Sprintf("the prompt shows %d patterns, the realm has %d", len(shown), len(want)))
+	}
+	return problems
+}
+
+// TestTheScenariosPromptShowsExactlyTheRealmsStepPatterns: the prompt's list of steps is the realm's patterns, each
+// once, no more and no fewer, with what it does.
+func TestTheScenariosPromptShowsExactlyTheRealmsStepPatterns(t *testing.T) {
+	realm := realmStepPatterns(t)
+	shown := promptStepPatterns(promptOf(t, "scenarios"))
+	for _, p := range stepPatternDrift(shown, realm) {
+		t.Errorf("steps/scenarios/prompt.md: %s", p)
+	}
+	// The guard works both ways: a pattern too many and a pattern too few are each found.
+	if len(stepPatternDrift(append(slices.Clone(shown), "I wait {int} seconds"), realm)) == 0 {
+		t.Error("the pattern guard finds no extra pattern in the prompt")
+	}
+	if len(shown) > 0 && len(stepPatternDrift(shown[1:], realm)) == 0 {
+		t.Error("the pattern guard finds no missing pattern in the prompt")
+	}
+}
+
+// textBlocks returns the text of each fenced text block of a Markdown file.
+func textBlocks(md string) []string {
+	var blocks []string
+	for _, m := range regexp.MustCompile("(?ms)^```text\n(.*?)^```\n").FindAllStringSubmatch(md, -1) {
+		blocks = append(blocks, m[1])
+	}
+	return blocks
+}
+
+// TestTheScenariosPromptsSnippetsMatchThePatterns: each step snippet of the prompt (a fenced text block of steps),
+// read as the steps of one scenario, is of the subset and matches the realm's patterns. Its operations belong to no
+// example contract, so they are not checked.
+func TestTheScenariosPromptsSnippetsMatchThePatterns(t *testing.T) {
+	blocks := textBlocks(promptOf(t, "scenarios"))
+	if len(blocks) == 0 {
+		t.Fatal("steps/scenarios/prompt.md holds no text block of steps")
+	}
+	for i, b := range blocks {
+		if err := snippetMatches(b, realmStepPatterns(t)); err != nil {
+			t.Errorf("the prompt's step snippet %d is refused: %v\n%s", i+1, err, b)
+		}
+	}
+	if err := snippetMatches(blocks[0]+"    And I wait 5 seconds\n", realmStepPatterns(t)); err == nil {
+		t.Error("a snippet with a step no pattern matches is accepted")
+	}
+}
+
+// snippetMatches reads a snippet of steps as the steps of one @api scenario, with the realm's patterns.
+func snippetMatches(snippet string, patterns []schema.StepPattern) error {
+	text := "Feature: A snippet\n\n  @api @S01\n  Scenario: The snippet\n" + snippet
+	_, err := schema.Scenarios{Files: []schema.FeatureFile{{Name: "snippet.feature", Text: text}}}.Read(patterns)
+	return err
 }
 
 // gherkinBlocks returns the text of each fenced gherkin block of a Markdown file.
@@ -344,4 +426,122 @@ func TestTheScenariosPromptsExamplePassesTheCheck(t *testing.T) {
 	if !strings.Contains(blocks[0], "Example Studio") {
 		t.Error("the example is not Example Studio's")
 	}
+	for _, p := range reasonDrift(t, scenarios, contracts[0]) {
+		t.Error(p)
+	}
+	// The guard works: a reason code the contract does not give that answer is found.
+	wrong := strings.Replace(blocks[0], `400 "invalid_body"`, `400 "no_such_reason"`, 1)
+	if wrong == blocks[0] {
+		t.Fatal(`the example has no line "the answer is 400 \"invalid_body\""`)
+	}
+	bad, err := schema.Scenarios{Files: []schema.FeatureFile{{Name: "sign-in.feature", Text: wrong}}}.Read(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(reasonDrift(t, bad, contracts[0])) == 0 {
+		t.Error(`the reason guard accepts "the answer is 400 \"no_such_reason\""`)
+	}
+}
+
+var (
+	callStep   = regexp.MustCompile(`^I call "([^"]*)"( with:)?$`)
+	reasonStep = regexp.MustCompile(`^the answer is ([0-9]+) "([^"]*)"$`)
+)
+
+// reasonDrift lists each step "the answer is N "code"" of the scenarios whose code is not a reason code of the
+// answer N of the operation last called before it, in the contract: an enum or const of a string property of the
+// answer's body, at its top or one level down.
+func reasonDrift(t *testing.T, scenarios []schema.Scenario, contract string) []string {
+	t.Helper()
+	var doc map[string]any
+	if err := yaml.Unmarshal([]byte(contract), &doc); err != nil {
+		t.Fatal(err)
+	}
+	var problems []string
+	for _, s := range scenarios {
+		op := ""
+		for _, step := range s.Steps {
+			if m := callStep.FindStringSubmatch(step.Text); m != nil {
+				op = m[1]
+				continue
+			}
+			m := reasonStep.FindStringSubmatch(step.Text)
+			if m == nil {
+				continue
+			}
+			codes := reasonCodes(doc, op, m[1])
+			if !slices.Contains(codes, m[2]) {
+				problems = append(problems, fmt.Sprintf("%s: %q: the contract's answer %s of %q has the reason codes %v",
+					s.ID, step.Text, m[1], op, codes))
+			}
+		}
+	}
+	return problems
+}
+
+// reasonCodes returns the reason codes of the answer status of the operation id of an OpenAPI document: the values of
+// the enum or const of each string property of each media type's schema, at the top or one level down, with local
+// $refs followed.
+func reasonCodes(doc map[string]any, id, status string) []string {
+	var codes []string
+	paths, _ := doc["paths"].(map[string]any)
+	for _, item := range paths {
+		methods, _ := item.(map[string]any)
+		for _, o := range methods {
+			op, _ := o.(map[string]any)
+			if op["operationId"] != id {
+				continue
+			}
+			responses, _ := op["responses"].(map[string]any)
+			answer, _ := deref(doc, responses[status]).(map[string]any)
+			content, _ := answer["content"].(map[string]any)
+			for _, media := range content {
+				m, _ := media.(map[string]any)
+				codes = append(codes, schemaReasons(doc, m["schema"], 2)...)
+			}
+		}
+	}
+	return codes
+}
+
+// schemaReasons returns the enum and const values of the string properties of an object schema, depth levels down.
+func schemaReasons(doc map[string]any, s any, depth int) []string {
+	obj, _ := deref(doc, s).(map[string]any)
+	props, _ := obj["properties"].(map[string]any)
+	var codes []string
+	for _, p := range props {
+		prop, _ := deref(doc, p).(map[string]any)
+		if prop["type"] == "string" {
+			if c, ok := prop["const"].(string); ok {
+				codes = append(codes, c)
+			}
+			enum, _ := prop["enum"].([]any)
+			for _, e := range enum {
+				if c, ok := e.(string); ok {
+					codes = append(codes, c)
+				}
+			}
+		} else if depth > 1 {
+			codes = append(codes, schemaReasons(doc, prop, depth-1)...)
+		}
+	}
+	return codes
+}
+
+// deref follows a local $ref of an OpenAPI document, once.
+func deref(doc map[string]any, v any) any {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return v
+	}
+	ref, ok := m["$ref"].(string)
+	if !ok || !strings.HasPrefix(ref, "#/") {
+		return v
+	}
+	var at any = doc
+	for _, key := range strings.Split(strings.TrimPrefix(ref, "#/"), "/") {
+		node, _ := at.(map[string]any)
+		at = node[key]
+	}
+	return at
 }
