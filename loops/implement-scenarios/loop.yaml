@@ -1,0 +1,33 @@
+# A copy of loops/implement at Jormungandr commit 203313d6a2c354be88c5e2209722217a97d06fe4, for a graph with scenarios
+# (backlog B-336, change 2026-12-12-binding-contract-and-scenarios). It differs from loops/implement only in its name,
+# scenarios: true (the loop runs the scenarios that are due as its last rung, after the leaf's checks and before the
+# reviewers) and the input scenarios (the feature files its task names). Implement does not change, so software's
+# fingerprint stays. scenarios_test.go fails when this file drifts from implement's.
+name: implement-scenarios
+version: 1.0.0
+implementer: leaf
+role: implementer
+input: [task, ui-design, api_contract, scenarios, open_findings, check_results, rejection, refusal]
+output: ygg.implement/v1
+scenarios: true
+params:
+  turns:
+    kind: count
+    default: 60
+    min: 1
+    max: 200
+    sets: max_turns
+  timeout:
+    kind: duration
+    default: 30m
+    sets: timeout
+  attempts:
+    kind: count
+    default: 3
+    min: 1
+    max: 10
+    sets: attempts
+  reviewers:
+    kind: steps
+    default: [jormungandr/spec-compliance, jormungandr/simplicity, jormungandr/quality]
+    sets: reviewers
