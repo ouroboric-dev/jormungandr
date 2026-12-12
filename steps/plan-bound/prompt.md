@@ -65,8 +65,8 @@ Each task is one object. This is a task of the API leaf, with the placeholders i
 - `operations` lists the `operationId`s of the binding contract that the task builds: 1 to 100 of them, each once.
   Only a task of the leaf that owns the contract lists `operations`: the API leaf. A web task, or a task that builds
   no operation, leaves the field out. The plan check refuses the plan unless each operation of the binding contract,
-  but for `getHealth`, is built by exactly one task. An id the contract lacks is refused. `getHealth` is the
-  template's health route (`GET /api/healthz`): the leaf already has it, so no task lists it.
+  but for the health route, is built by exactly one task. An id the contract lacks is refused. The health route is
+  the operation `GET /api/healthz` (`getHealth` in the template): the leaf already has it, so no task lists it.
 <!-- plan-bound end -->
 
 ## How to cut the work
@@ -90,14 +90,14 @@ Each task is one object. This is a task of the API leaf, with the placeholders i
   and puts into its text what the builder needs from the design: the screen's layout, sections and states, the base
   components it uses, and the recipe of each of the product's own components it builds, whole. A component comes
   before the first screen that uses it.
+<!-- plan-bound: the views and their examples -->
 - **A task lists the views it builds.** Your input `ui-design` gives each screen an address and may give it failure
   states. The design's other states (an empty list, an error after a submit, a later step) are not given to you, and
-  a task that lists one is refused. A view is a screen's id alone, or with the id of one of its states. Give each
-  task that builds a screen each task's screens, at most 3 views, as the contract's field says. A view with a state
-  also names the answer that brings the state about: a method and a path of the contract, and a status. Every screen
-  and every state of the design is in some task. A task of a leaf with no user interface lists no screen, and no
-  task lists a view the design lacks.
-<!-- plan-bound: examples are in the contract -->
+  a task that lists one is refused. A view is a screen's id alone, or with the id of one of its states. Each task
+  that builds a screen lists at most 3 views: the most that a task of `ygg.plan/v1` holds. A view with a state
+  also names the answer that brings the state about: a method and a path of the binding contract, and a status.
+  Every screen and every state of the design is in some task. A task of a leaf with no user interface lists no
+  screen, and no task lists a view the design lacks.
 - **Examples come from the contract.** The binding contract gives an example for each answer that has content, and
   a mock serves them. A view with a state names an answer that has an example in the binding contract.
 <!-- plan-bound end -->

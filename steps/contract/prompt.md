@@ -25,12 +25,21 @@ changes it. So write it whole and exact: what you leave out, no one adds.
 
 The contract, as the typed output of the contract `ygg.contract/v1`. The fields are given in "Your answer" below.
 The field `openapi` holds the whole document as text, as the API leaf's `openapi.yaml` will hold it, byte for byte.
-Write it in YAML. A contract is large: draft the document in `out/openapi.yaml`. Then write `out/contract.json`, with
-the whole text as one JSON string in its field `openapi`: each line break as `\n`, each `"` as `\"` and each `\` as
-`\\`. If you can run a program, let it write the string. Check the file with `check`, fix everything it says, then
-submit the file with `submit`.
+Write it in YAML. A contract is large: draft the document in `out/openapi.yaml`. Then let this command write
+`out/contract.json`, with the whole text as the string `openapi`:
 
-### The rules the check applies
+```sh
+/opt/ygg/bin/node -e 'const fs=require("fs");fs.writeFileSync("out/contract.json",JSON.stringify({openapi:fs.readFileSync("out/openapi.yaml","utf8")}))'
+```
+
+Run it again after each change to the draft, and never retype the document into the JSON file by hand. Check
+`out/contract.json` with `check`, fix everything it says in `out/openapi.yaml`, and when it passes, submit
+`out/contract.json` with `submit`.
+
+### The rules
+
+Your contract obeys every rule below. `check` refuses a contract that breaks most of them, and the API leaf's checks
+read the contract by all of them, for every task.
 
 1. **One OpenAPI 3.1 document.** It starts with `openapi: 3.1.0`, and has `info` (a `title` and a `version`) and
    `paths`. It is one YAML document, and no mapping holds a key twice.
@@ -38,18 +47,22 @@ submit the file with `submit`.
    forwards `/api/...` to the API unchanged.
 3. **The health route stays.** The API template already serves `GET /api/healthz`, with the operationId
    `getHealth`. Keep it as the example below gives it. No task builds it.
-4. **Every operation has an `operationId`.** No two operations share one. It has no spaces around it, and it has at
-   most 200 characters. Write a verb and a noun in lower camel case: `signUp`, `listGalleries`, `getGallery`. The
-   tasks name the operations they build by these ids, and the scenarios call them by them.
-5. **Every error answer has a reason code.** Each 4xx and 5xx answer, and a `default` answer with content, has a
-   JSON body whose schema requires a reason code: a string property whose values are listed with `enum` or `const`.
-   Put it at the top level of the body, or in a required object property of the body (one level down). Name it in
-   `required` and in `properties`: a reason code inside `oneOf` or `anyOf` is not read, and the members of an
-   `allOf` are merged. An error answer with no content is refused. When the API leaf's rules give the shape of an
-   error body, keep that shape and make its string the reason code: `{"error": "email_taken"}`.
+4. **Every operation has an `operationId`.** No two operations share one. An operationId is letters and digits
+   only, starting with a letter: no space, `-`, `_` or `.`. It has at most 200 characters. Write a verb and a noun in
+   lower camel case: `signUp`, `listGalleries`, `getGallery`. The tasks name the operations they build by these ids,
+   and the scenarios call them by them.
+5. **Every error answer has a reason code.** Each 4xx and 5xx answer, and a `default` answer with content, has
+   content, and the schema of each media type of the answer requires a reason code: a string property whose values
+   are listed with `enum` or `const`. Put it at the top level of the body, or in a required object property of the
+   body (one level down). Name it in `required` and in `properties`: a reason code inside `oneOf` or `anyOf` is not
+   read, and the members of an `allOf` are merged. An error answer with no content is refused. When the API leaf's
+   rules give the shape of an error body, keep that shape and make its string the reason code:
+   `{"error": "email_taken"}`.
 6. **Only local `$ref`s.** A `$ref` points into this document, such as `#/components/schemas/Error`. No other file,
    and no address.
-7. **At most 1 MiB of text.**
+7. **Each path item is written in place:** no `$ref` for a path item. A `$ref` may stand for a schema, an answer or
+   a request body.
+8. **At most 1 MiB of text.**
 
 ### What the contract says
 

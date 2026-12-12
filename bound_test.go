@@ -3,6 +3,7 @@ package jormungandr
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"path"
 	"regexp"
@@ -119,7 +120,17 @@ var contractRules = []string{
 	"OpenAPI 3.1", "`openapi: 3.1.0`", "`info`", "`/api/`", "`GET /api/healthz`", "`getHealth`", "`operationId`",
 	"200 characters", "reason code", "`required`", "`enum`", "`const`", "`oneOf`", "`anyOf`", "`default`",
 	"`#/components/", "1 MiB", "`check`", "`submit`", "`blocked`", "example",
+	"each media type of the answer",
+	// helheim-go's authorisation rung reads the contract too (devcontainer/checks/lib/authz/main.go): it refuses an
+	// operationId that is not letters and digits, and a path item that is a $ref.
+	"letters and digits only, starting with a letter", "no `$ref` for a path item",
+	// the draft is wrapped by a program, never retyped
+	wrapCommand, "never retype the document",
 }
+
+// wrapCommand turns the drafted document into the answer's JSON file. The work image carries node at /opt/ygg/bin.
+const wrapCommand = "/opt/ygg/bin/node -e 'const fs=require(\"fs\");fs.writeFileSync(\"out/contract.json\"," +
+	"JSON.stringify({openapi:fs.readFileSync(\"out/openapi.yaml\",\"utf8\")}))'"
 
 // TestTheContractPromptTeachesTheContractsRules: the prompt names every rule the step's check applies.
 func TestTheContractPromptTeachesTheContractsRules(t *testing.T) {
@@ -150,6 +161,20 @@ func TestTheContractPromptsExamplePassesTheCheck(t *testing.T) {
 	ops, err := schema.APIContract{OpenAPI: blocks[0]}.Operations()
 	if err != nil {
 		t.Fatalf("the example contract is refused: %v", err)
+	}
+	// The answer as the prompt's command writes it: the document, whole, as the string openapi of one JSON object.
+	wrapped, err := json.Marshal(map[string]string{"openapi": blocks[0]})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := schema.Decode[schema.APIContract](schema.ContractAPI, wrapped); err != nil {
+		t.Errorf("the example contract, wrapped as the answer, is refused by %s: %v", schema.ContractAPI, err)
+	}
+	opName := regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*$`)
+	for _, op := range ops {
+		if !opName.MatchString(op.ID) {
+			t.Errorf("the example's operationId %q is not letters and digits, starting with a letter", op.ID)
+		}
 	}
 	for _, want := range []schema.APIOperation{
 		{ID: "getHealth", Method: "GET", Path: schema.HealthPath},
@@ -188,7 +213,8 @@ func TestThePlanBoundPromptNamesOperationsAndAsksNoContractText(t *testing.T) {
 		"`operations`",
 		"Leave `contract` out of every task.",
 		// the readiness rules of a binding contract (gungnir schema/ready.go)
-		"each operation of the binding contract, but for `getHealth`, is built by exactly one task",
+		"each operation of the binding contract, but for the health route, is built by exactly one task",
+		"The health route is the operation `GET /api/healthz`",
 		"Only a task of the leaf that owns the contract lists `operations`",
 		"An id the contract lacks is refused",
 		"health route",
@@ -199,6 +225,7 @@ func TestThePlanBoundPromptNamesOperationsAndAsksNoContractText(t *testing.T) {
 	}
 	for _, never := range []string{
 		"contract text", "OpenAPI text", "OpenAPI addition", "also has `contract`", "copy the contract exactly",
+		"as the contract's field says",
 	} {
 		if strings.Contains(prompt, never) {
 			t.Errorf("steps/plan-bound/prompt.md asks for contract text: it says %q", never)
@@ -221,7 +248,7 @@ var planBoundSections = []section{
 	{"the example task", "87bfdeb026767020da4154fc53d9c42ea7d3fc0a5583eadb0d7e7c8c76df92e4"},
 	{"operations and no contract field", "54301de2cda0a7d1d156468252b8f03ebd11a2482dfb5e5b61769473f7db71e8"},
 	{"each task builds the binding contract", "5e97d3a9ff94307fbb6208ec93c77473ea65f329272626f466cadf1b5abd18eb"},
-	{"examples are in the contract", "dbc12d75e1bad072c6a74433fa85c80b26b31806daaf375e29b7551f4a68f88d"},
+	{"the views and their examples", "141fdce333e0d63dae75d6dd2c1986397bffe8b23218eb0d9224d7b12d58220e"},
 	{"a task agrees with its leaf's rules", "1974632bfa5596de789c358ef21061d470e40df6659ffa9afb22f641999bb32b"},
 }
 
