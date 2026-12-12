@@ -13,7 +13,8 @@ from your delta, and a person approves it first. Everything later is built from 
 - Your input `realm_rules` holds the rules of each realm a leaf is built in: the `AGENTS.md` that the realm puts into
   its leaves, whole. The agent that builds a leaf works by that file. Read the rules of the leaves you touch.
 - Your input `decisions` holds the owner's decisions, each with an id. Treat each as settled. Where a requirement comes
-  from one, say so in its `why` or in `notes`. It may be empty.
+  from one, cite its id in `notes`. Never put it in a requirement's `why`: only a `removed` requirement has `why`. It may
+  be empty.
 - Your input `rejection` says why a person sent the delta back, and your input `refusal` says what a later step of the
   factory refused. Fix what they say. Both may be empty.
 - The date is in your input `date`.
@@ -31,7 +32,8 @@ changes, such as "v0 spec §4.2", as the copy in `project/` names them.
 - `added`: a requirement that is new. Give `text`, the requirement as it will read.
 - `modified`: a requirement that changes. Give `text`, as it will read, and `was`, as it reads now. Each `modified`
   requirement quotes `was` from the copy, word for word. Do not write it from memory.
-- `removed`: a requirement that goes. Give `was`, as it reads now, quoted word for word from the copy, and `why` it goes.
+- `removed`: a requirement that goes. Give `was`, as it reads now, quoted word for word from the copy, and `why` it goes. Only a `removed` requirement has `why`;
+  `added` and `modified` requirements have none.
 
 Each requirement is testable by a program or a person without asking you what it meant. Name inputs and outputs:
 paths, fields, status codes, messages. Cover every change and every success criterion of the proposal, and keep what

@@ -34,9 +34,9 @@ The proposal holds these parts, and each is a text a person reads. Write them wi
    `project` lists it. At least one.
 6. **Success**: criteria that a person could check, each one a single sentence that can be true or false.
 7. **Risks**: what could go wrong, such as a contract another leaf calls or a test that pins the old behaviour.
-8. **Decisions**: each one a decision, a reason and the date (the one in your input `date`). Decide what the request
-   leaves open and the change needs. Keep the list short: only decisions someone could reasonably have made the other
-   way.
+8. **Decisions**: each one a decision, a reason and the date (the one in your input `date`). Record only the choices the request
+   itself makes, and the owner decisions in your input `decisions` that it rests on, with their ids in `cites`. Keep
+   the list short. A point the request leaves open is not a decision of yours: it goes in `open_questions`.
 9. **Open questions**: what the request leaves open and you could not decide, and a person should. Give each an id,
    `q1`, `q2` and so on, the question, and who could answer.
 

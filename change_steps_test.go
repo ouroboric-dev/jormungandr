@@ -70,3 +70,19 @@ func TestTheChangeStepPromptsSayWhatTheyRead(t *testing.T) {
 		}
 	}
 }
+
+// TestTheChangeStepPromptsKeepTheirContractsRules pins two lines the review fixed: only a removed requirement has
+// `why` (the delta schema refuses it on added and modified), and proposal settles nothing the request leaves open.
+func TestTheChangeStepPromptsKeepTheirContractsRules(t *testing.T) {
+	flat := func(name string) string { return strings.ToLower(strings.Join(strings.Fields(promptOf(t, name)), " ")) }
+	spec := flat("change-spec")
+	if strings.Contains(spec, "in its `why` or in `notes`") || !strings.Contains(spec, "cite its id in `notes`") ||
+		!strings.Contains(spec, "only a `removed` requirement has `why`") {
+		t.Error("steps/change-spec/prompt.md must send decision citations to `notes` and give `why` to `removed` only")
+	}
+	prop := flat("proposal")
+	if strings.Contains(prop, "decide what the request leaves open") ||
+		!strings.Contains(prop, "a point the request leaves open is not a decision of yours") {
+		t.Error("steps/proposal/prompt.md must not invite the agent to settle what the request leaves open")
+	}
+}
