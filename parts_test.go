@@ -175,6 +175,12 @@ func checkResolved(t *testing.T, res *process.Resolved) {
 // resolveGraph resolves a voluspa/all graph given as text, against this library read from its own folder.
 func resolveGraph(t *testing.T, graph string) (*process.Resolved, error) {
 	t.Helper()
+	return resolveGraphWith(t, graph, everyPart(t))
+}
+
+// resolveGraphWith is resolveGraph with jormungandr read from the given folder.
+func resolveGraphWith(t *testing.T, graph string, jormungandr fs.FS) (*process.Resolved, error) {
+	t.Helper()
 	voluspa := fstest.MapFS{
 		"library.yaml":          {Data: []byte("name: voluspa\nlevels: [graphs]\n")},
 		"graphs/all/graph.yaml": {Data: []byte(graph)},
@@ -182,11 +188,36 @@ func resolveGraph(t *testing.T, graph string) (*process.Resolved, error) {
 	return process.Resolve(process.Request{
 		Graph: "voluspa/all",
 		Libraries: map[string]process.Library{
-			"jormungandr": {Name: "jormungandr", FS: everyPart(t), Local: true},
+			"jormungandr": {Name: "jormungandr", FS: jormungandr, Local: true},
 			"voluspa":     {Name: "voluspa", FS: voluspa, Local: true},
 		},
 		Switches: Switches(),
 	})
+}
+
+// libraryWith is the library's folder (library.yaml, steps/ and loops/) in memory, with the file at name holding
+// data instead of its own bytes.
+func libraryWith(t *testing.T, name, data string) fs.FS {
+	t.Helper()
+	lib := fstest.MapFS{}
+	for _, root := range []string{"library.yaml", "steps", "loops"} {
+		err := fs.WalkDir(everyPart(t), root, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			b, err := fs.ReadFile(everyPart(t), p)
+			lib[p] = &fstest.MapFile{Data: b}
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, ok := lib[name]; !ok {
+		t.Fatalf("the library has no %s", name)
+	}
+	lib[name] = &fstest.MapFile{Data: []byte(data)}
+	return lib
 }
 
 // nodeByID finds a node of the flat graph, bodies of folds included.

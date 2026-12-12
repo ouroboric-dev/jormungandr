@@ -305,29 +305,46 @@ func TestThePlanBoundPromptTeachesTheScenariosField(t *testing.T) {
 		"Every scenario of your input `feature-scenarios` is named by at least one task",
 		"A task names only the ids of your input",
 		"A `@browser` scenario is named by a task of the web leaf",
-		"its last naming task comes after every task that builds an operation its \"I call\" lines call",
+		// the check refuses only a builder after the last naming task, so the builder itself may be that task
+		"its last naming task is, or comes after, each task that builds an operation it calls",
+		// the schema's minItems 1: an empty list is refused, as for operations
+		"A task that unblocks no scenario leaves the field out: an empty list is refused",
+		// Gungnir reads a scenario's steps as Gherkin compiles them, the Background's first
+		"and those of its file's Background, which runs before each scenario of the file",
 		"A scenario first runs in the loop of its last naming task",
-		"Example Studio", "`getVersion`", `"scenarios": ["S01", "S02"]`,
+		"Example Studio", "`getVersion`", `"scenarios": ["S01", "S02"]`, `"scenarios": ["S02"]`,
+		"S02 (`@browser`: it calls `getVersion`",
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Errorf("steps/plan-bound/prompt.md does not say %q", want)
 		}
 	}
+	for _, never := range []string{"comes after every task that builds", "`[]`"} {
+		if strings.Contains(prompt, never) {
+			t.Errorf("steps/plan-bound/prompt.md says %q", never)
+		}
+	}
 }
 
-// TestThePlanBoundPromptNamesOnlyItsInputs: in a graph with scenarios, the prompt names, in backticks, no built-in
-// source and no node that the step does not declare (gungnir's CheckPrompts refuses such a prompt when a graph
-// loads). The task field scenarios is the loop's built-in source too, so the prompt writes it as the JSON key.
+// TestThePlanBoundPromptNamesOnlyItsInputs: the task field scenarios has the name of the loop's built-in source, so
+// the prompt writes it as the JSON key `"scenarios"`. Written bare in backticks, it names that source, which plan-bound
+// does not declare, and Gungnir's CheckPrompts, which the resolver runs, refuses the graph. Both graphs that use
+// plan-bound resolve with the prompt as it is, and neither does with the bare form.
 func TestThePlanBoundPromptNamesOnlyItsInputs(t *testing.T) {
-	res := mustResolve(t, scenariosGraph)
-	var ids []string
-	for _, n := range res.Flat.All() {
-		ids = append(ids, n.ID)
+	file := path.Join("steps", "plan-bound", "prompt.md")
+	prompt, keyed := promptOf(t, "plan-bound"), "`\"scenarios\"`"
+	if !strings.Contains(prompt, keyed) {
+		t.Fatalf("%s does not say %q", file, keyed)
 	}
-	input := parseStepFile(t, "plan-bound").Input
-	for _, name := range schema.PromptInputs(promptOf(t, "plan-bound"), ids) {
-		if !slices.Contains(input, name) {
-			t.Errorf("steps/plan-bound/prompt.md names the input `%s`, which the step does not declare", name)
+	bare := libraryWith(t, file, strings.Replace(prompt, keyed, "`scenarios`", 1))
+	for name, graph := range map[string]string{"bound": boundGraph, "scenarios": scenariosGraph} {
+		if _, err := resolveGraph(t, graph); err != nil {
+			t.Errorf("the %s graph does not resolve: %v", name, err)
+		}
+		_, err := resolveGraphWith(t, graph, bare)
+		if err == nil || !strings.Contains(err.Error(), "names the input `scenarios`, which the session does not declare") {
+			t.Errorf("the %s graph, with the field written bare, resolved with error %v; want CheckPrompts' refusal of "+
+				"`scenarios`", name, err)
 		}
 	}
 }
