@@ -26,7 +26,10 @@ var twelveSteps = []string{
 var boundSteps = []string{"contract", "plan-bound", "scenarios"}
 
 // everyStep is every step of the library.
-var everyStep = slices.Concat(twelveSteps, boundSteps)
+// changeSteps are the first planners of the change graph (CG-T12); they too have no legacy copy.
+var changeSteps = []string{"proposal", "change-spec"}
+
+var everyStep = slices.Concat(twelveSteps, boundSteps, changeSteps)
 
 func readFile(t *testing.T, name string) []byte {
 	t.Helper()

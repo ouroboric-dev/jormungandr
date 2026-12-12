@@ -86,6 +86,13 @@ a crash, repeats no attempt and loses no finding. `State.Looked` holds, for each
 last looked at: a round that stopped in its middle runs its checks again and asks only the reviewers that
 have not answered in that attempt, and Odin reads it to say what each reviewer has seen.
 
+## Steps and loops
+
+The library's steps and loops are in `steps/` and `loops/`. The steps `proposal` and `change-spec` (change graph,
+`ygg.proposal/v1` and `ygg.delta/v1`) are scratch planners that read a copy of the project in `project/`: `proposal`
+turns a change request (`brief`) into a proposal and widens nothing, and `change-spec` turns the proposal into a delta
+that names only leaves the project lists.
+
 ## What it does not do
 
 It runs no session, no command and no git, and writes no ledger line. Odin gives it the `Steps` that

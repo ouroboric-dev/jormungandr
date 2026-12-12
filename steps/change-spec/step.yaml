@@ -1,0 +1,18 @@
+name: change-spec
+version: 1.0.0
+role: planner
+prompt: prompt.md
+scratch: true
+input: [proposal, project, realm_rules, decisions, rejection, refusal, date]
+output: ygg.delta/v1
+params:
+  turns:
+    kind: count
+    default: 40
+    min: 1
+    max: 200
+    sets: max_turns
+  timeout:
+    kind: duration
+    default: 30m
+    sets: timeout
