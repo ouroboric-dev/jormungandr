@@ -16,7 +16,9 @@ import (
 var changePlanSections = []section{
 	{"reads the delta and the proposal and the project", "e6d031014a2f9440c6c4152d912a9e7c23d5dbb20226806e86ec3e33979144a6"},
 	{"a task names the files and functions it changes", "54301de2cda0a7d1d156468252b8f03ebd11a2482dfb5e5b61769473f7db71e8"},
+	{"the contract and the api paths only where the realm asks", "5e97d3a9ff94307fbb6208ec93c77473ea65f329272626f466cadf1b5abd18eb"},
 	{"no user interface design", "69b023b5387297f767e9b754e9b3387eaf578636873cfef35b44b17a1ddfb6a6"},
+	{"the start script and the web app only where the realm asks", "b741125a0c5823a755372933ecaf47d81d9dedf97dce19fd22ee6eced1007308"},
 }
 
 func changePlanDrift(plan, change string) []string {
@@ -43,6 +45,8 @@ func TestTheChangePlanDriftTestFailsOnDrift(t *testing.T) {
 		{"plan changes inside the text of the first section", "plan", "Its leaves are the only layers", "Its leaves are the only layer"},
 		{"plan changes inside the text of the second section", "plan", "is the words the implementer reads, whole.", "is the words the implementer reads."},
 		{"plan changes inside the text of the third section", "plan", "A component the product has unchanged", "A component the product has"},
+		{"plan changes inside the text of the fourth section", "plan", "The contract first.", "The contract second."},
+		{"plan changes inside the text of the fifth section", "plan", "No task makes the API serve the web", "No task makes the API serve the web site"},
 		{"change-plan loses a section's end", "change-plan", "<!-- change-plan end -->\n", ""},
 	} {
 		p, b := plan, change
@@ -104,12 +108,47 @@ func TestTheChangePlanPromptAsksForFilesAndFunctions(t *testing.T) {
 			t.Errorf("steps/change-plan/prompt.md does not say %q", want)
 		}
 	}
-	for _, never := range []string{"ui-design", "inputs/project", "Your input `design`"} {
+	for _, never := range []string{"inputs/project", "Your input `design`", "A change has no screens"} {
 		if strings.Contains(prompt, never) {
 			t.Errorf("steps/change-plan/prompt.md says %q", never)
 		}
 	}
 	if s := parseStepFile(t, "change-plan"); s.Output != "ygg.plan/v1" {
 		t.Errorf("change-plan's output = %q", s.Output)
+	}
+}
+
+// TestTheChangePlanPromptAsksForNoApiPathOrContractUnconditionally: plan's cuts for a web product (paths under /api/,
+// a task's contract with OpenAPI text, start.sh, the API not serving the web app) apply only where the leaf's realm
+// rules ask for them, and nidavellir-go's do not. The prompt says so, and keeps none of plan's unconditional lines.
+func TestTheChangePlanPromptAsksForNoApiPathOrContractUnconditionally(t *testing.T) {
+	prompt := strings.Join(strings.Fields(promptOf(t, "change-plan")), " ")
+	for _, never := range []string{
+		"Every path of the contract starts with `/api/`",
+		"When a task changes the API's contract, give the full text",
+		"A task that adds or calls a route also has `contract`",
+		"No task writes a `start.sh` anywhere",
+		"no task writes a `start.sh` anywhere, `/app/start.sh` included. No task makes the API serve the web app.",
+	} {
+		if strings.Contains(prompt, never) {
+			t.Errorf("steps/change-plan/prompt.md says %q unconditionally", never)
+		}
+	}
+	// Each sentence that names /api/ or the contract field says under which rules it applies.
+	for _, sentence := range strings.Split(prompt, ". ") {
+		if (strings.Contains(sentence, "`/api/") || strings.Contains(sentence, "in `contract`") ||
+			strings.Contains(sentence, "also has `contract`")) && !strings.Contains(strings.ToLower(sentence), "where ") {
+			t.Errorf("steps/change-plan/prompt.md: a sentence about /api/ or the contract field has no condition: %q", sentence)
+		}
+	}
+	for _, want := range []string{
+		"only where the realm asks", "Where the rules ask for none of these, a task has no `contract`",
+		"where the rules of the task's leaf (your input `realm_rules`) ask for a contract",
+		"a task follows its leaf's realm rules",
+		"There is no `ui-design`.", "found in `project/`",
+	} {
+		if !strings.Contains(strings.ToLower(prompt), strings.ToLower(want)) {
+			t.Errorf("steps/change-plan/prompt.md does not say %q", want)
+		}
 	}
 }

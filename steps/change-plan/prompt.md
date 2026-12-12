@@ -57,29 +57,30 @@ Each task is one object. This is a task, with the placeholders in angle brackets
 <!-- change-plan: a task names the files and functions it changes -->
 - `text` is the words the implementer reads, whole. It names the files and functions it changes: each file by its
   path in the task's leaf, found in `project/`, and each function or component by its name there. A file that the
-  task creates is named as new. A task that adds or calls a route also has `contract`, a string with the OpenAPI
-  text.
+  task creates is named as new. Where the rules of the task's leaf (your input `realm_rules`) ask for a contract, a task
+  that adds or calls a route also has `contract`, a string with the OpenAPI text.
 <!-- change-plan end -->
 
 ## How to cut the work
 
+<!-- change-plan: the contract and the api paths only where the realm asks -->
 - **Each task is self-contained.** The agent that builds it sees its leaf and the task, nothing else: not the
   design, not the spec, not the other leaves. Put into the task everything it needs: the behaviour, the exact
   routes, fields, status codes and messages, the files or components to change, the limits and the errors.
-  When a task changes the API's contract, give the full text of the OpenAPI addition in `contract`. When a web
-  task calls a route, give the same text, so it can copy the contract exactly. Every path of the contract starts
-  with `/api/`, and the API serves it at exactly that path: the web server forwards `/api/...` to the API
-  unchanged.
-- **The contract text says each thing once.** A body that two operations share is written once in the contract
-  text, under `components/schemas`, and each operation references it. A task's words do not repeat the fields that
-  its contract text gives: a task whose words and contract text disagree cannot be built.
-- **The contract first.** A task that adds or changes a route comes before the task in another leaf that
-  uses it, and the consumer depends on it.
+- **A contract, a web server and `/api/` only where the realm asks.** Read the rules of each leaf's realm (your input
+  `realm_rules`) before you cut. Where they ask for a contract, a task that changes an API's contract gives the full
+  text of the OpenAPI addition in `contract`, and a web task that calls a route gives the same text. Where they say the
+  web server forwards `/api/...` to the API, every path of the contract starts with `/api/` and the API serves it at
+  exactly that path. Where they ask for a contract, it says each thing once: a body that two operations share is
+  written once, under `components/schemas`, and a task's words do not repeat the fields of its contract text. A task
+  that adds or changes a route comes before the task in another leaf that uses it, and the consumer depends on it.
+  Where the rules ask for none of these, a task has no `contract`, and it follows its leaf's realm rules.
+<!-- change-plan end -->
 - **A thin working slice first.** The first tasks end with something a person can run, even if small. Later
   tasks add to it.
 <!-- change-plan: no user interface design -->
-- **A change has no screens.** No task builds a screen, names a prototype or lists a view. A task of a web leaf
-  changes the components and files of that leaf that the delta names, and its text says which.
+- **There is no `ui-design`.** No task names a prototype or lists a view. A task that changes a page names its files and
+  components, found in `project/`.
 <!-- change-plan end -->
 - **Tests belong to tasks.** Do not make a task of "write tests". Each task has its own, written first.
 - **Security is part of every task** that touches it: who may do this, how the server checks it, what
@@ -87,9 +88,13 @@ Each task is one object. This is a task, with the placeholders in angle brackets
 - **A task agrees with its leaf's rules.** No task says otherwise than a rule of its leaf's realm (your input
   `realm_rules`): not in its words, its criteria or its contract text. A task does not repeat the rules: the builder
   has them in its leaf. If the product needs otherwise than a rule, send `blocked` with the rule and the need.
-- **Each task stays in its leaf.** No task writes any file outside its leaf. The factory writes the project's
-  `start.sh`; no task writes a `start.sh` anywhere, `/app/start.sh` included. No task makes the API serve the web
-  app. A task that reads a variable of the runtime names it as its realm's rules or the spec do.
+<!-- change-plan: the start script and the web app only where the realm asks -->
+- **Each task stays in its leaf.** No task writes any file outside its leaf. Where the rules of a leaf's realm (your
+  input `realm_rules`) say that the factory writes the project's `start.sh`, no task writes a `start.sh` anywhere,
+  `/app/start.sh` included. Where they say the API does not serve the web app, no task makes it. Where they say neither,
+  a task follows its leaf's realm rules. A task that reads a variable of the runtime names it as its realm's rules or
+  the spec do.
+<!-- change-plan end -->
 - **No task for what is not in the spec.** No cleanup, refactoring or tooling tasks.
 - Acceptance criteria are checkable by a test or by using the product. Two to five for each task.
 
