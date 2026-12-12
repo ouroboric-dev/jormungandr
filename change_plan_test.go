@@ -44,8 +44,8 @@ func TestTheChangePlanDriftTestFailsOnDrift(t *testing.T) {
 		{"plan changes its last lines", "plan", "and what is built\nfirst.", "and what is built first."},
 		{"plan changes inside the text of the first section", "plan", "Its leaves are the only layers", "Its leaves are the only layer"},
 		{"plan changes inside the text of the second section", "plan", "is the words the implementer reads, whole.", "is the words the implementer reads."},
-		{"plan changes inside the text of the fourth section", "plan", "A component the product has unchanged", "A component the product has"},
 		{"plan changes inside the text of the third section", "plan", "The contract first.", "The contract second."},
+		{"plan changes inside the text of the fourth section", "plan", "A component the product has unchanged", "A component the product has"},
 		{"plan changes inside the text of the last section", "plan", "No task makes the API serve the web", "No task makes the API serve the web site"},
 		{"change-plan loses a section's end", "change-plan", "<!-- change-plan end -->\n", ""},
 	} {
@@ -146,6 +146,7 @@ func TestTheChangePlanPromptAsksForNoApiPathOrContractUnconditionally(t *testing
 		"where the rules of the task's leaf (your input `realm_rules`) ask for a contract",
 		"a task follows its leaf's realm rules",
 		"No user interface design.", "found in `project/`",
+		"No task makes the API serve the web app",
 	} {
 		if !strings.Contains(strings.ToLower(prompt), strings.ToLower(want)) {
 			t.Errorf("steps/change-plan/prompt.md does not say %q", want)
