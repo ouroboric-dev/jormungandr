@@ -18,6 +18,7 @@ var changeStepShapes = []struct {
 }{
 	{"proposal", []string{"brief", "project", "decisions", "rejection", "date"}, schema.ContractProposal},
 	{"change-spec", []string{"proposal", "project", "realm_rules", "decisions", "rejection", "refusal", "date"}, schema.ContractDelta},
+	{"change-plan", []string{"spec", "proposal", "project", "decisions", "realm_rules", "rejection", "refusal", "date"}, schema.ContractPlan},
 }
 
 func TestTheChangeStepsParse(t *testing.T) {
@@ -54,6 +55,7 @@ func TestTheChangeStepPromptsSayWhatTheyRead(t *testing.T) {
 			"`project/`", "It is a copy", "what you write there is thrown away",
 			"name only leaves the project lists", "quotes `was`", "`modified`", "`removed`",
 		},
+		"change-plan": {"`project/`", "It is a copy", "what you write there is thrown away"},
 	}
 	for name, wants := range every {
 		p := flat(name)

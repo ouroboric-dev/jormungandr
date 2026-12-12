@@ -1,0 +1,23 @@
+# A copy of steps/plan at Jormungandr commit 06cf81a82a365efa7d58b58975df7529c7ad9463, for the change graph (change
+# 2026-12-12-change-graph, spec section 3.6). It differs from steps/plan only in its name and its input: the delta
+# (spec), the proposal and a copy of the project in place of a full spec, a design and a ui-design. Its prompt differs
+# only in its marked sections. Plan does not change, so software's fingerprint stays. change_plan_test.go fails when
+# either file drifts from plan's.
+name: change-plan
+version: 1.0.0
+role: planner
+prompt: prompt.md
+scratch: true
+input: [spec, proposal, project, decisions, realm_rules, rejection, refusal, date]
+output: ygg.plan/v1
+params:
+  turns:
+    kind: count
+    default: 40
+    min: 1
+    max: 200
+    sets: max_turns
+  timeout:
+    kind: duration
+    default: 30m
+    sets: timeout

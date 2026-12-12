@@ -91,7 +91,9 @@ have not answered in that attempt, and Odin reads it to say what each reviewer h
 The library's steps and loops are in `steps/` and `loops/`. The steps `proposal` and `change-spec` (change graph,
 `ygg.proposal/v1` and `ygg.delta/v1`) are scratch planners that read a copy of the project in `project/`: `proposal`
 turns a change request (`brief`) into a proposal and widens nothing, and `change-spec` turns the proposal into a delta
-that names only leaves the project lists.
+that names only leaves the project lists. The step `change-plan` (`ygg.plan/v1`) is a copy of `plan` that reads the
+delta (`spec`), the proposal and `project/`; each task's `text` names the files and functions it changes, and it has no
+`ui-design`. Its prompt differs from `plan`'s only in marked sections; `change_plan_test.go` fails on any other drift.
 
 ## What it does not do
 
