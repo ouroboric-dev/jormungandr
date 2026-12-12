@@ -23,7 +23,7 @@ var twelveSteps = []string{
 
 // boundSteps are the steps of a graph with a binding contract (change 2026-12-12-binding-contract-and-scenarios):
 // they have no legacy copy, so the twelve legacy prompts' hash table does not hold them.
-var boundSteps = []string{"contract", "plan-bound"}
+var boundSteps = []string{"contract", "plan-bound", "scenarios"}
 
 // everyStep is every step of the library.
 var everyStep = slices.Concat(twelveSteps, boundSteps)
@@ -74,11 +74,32 @@ func TestEveryPartParses(t *testing.T) {
 			t.Errorf("%s: prompt %s is empty", file, s.Prompt)
 		}
 	}
-	loop := path.Join("loops", "implement", "loop.yaml")
-	if _, err := schema.ParseLoop(loop, readFile(t, loop)); err != nil {
+	loops, err := os.ReadDir("loops")
+	if err != nil {
 		t.Fatal(err)
 	}
+	found = nil
+	for _, d := range loops {
+		found = append(found, d.Name())
+	}
+	if !slices.Equal(found, everyLoop) {
+		t.Fatalf("loops = %v, want %v", found, everyLoop)
+	}
+	for _, name := range everyLoop {
+		file := path.Join("loops", name, "loop.yaml")
+		l, err := schema.ParseLoop(file, readFile(t, file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if l.Name != name {
+			t.Errorf("%s: name = %q", file, l.Name)
+		}
+	}
 }
+
+// everyLoop is every loop of the library, in name order: implement, and implement-scenarios, its copy for a graph
+// with scenarios (change 2026-12-12-binding-contract-and-scenarios).
+var everyLoop = []string{"implement", "implement-scenarios"}
 
 // TestEveryPartResolves proves Odin can read the library: a graph that uses all twelve steps and the loop resolves
 // through the library's own folder.

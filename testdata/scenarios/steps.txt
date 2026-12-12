@@ -1,0 +1,22 @@
+# The step patterns of the web realm's scenario runner (CS-T14): the factory's generic steps, one Cucumber Expression
+# per line, in the format of Gungnir's ParseStepPatterns (CS-T10): literal text, {string} and {int} only; blank lines
+# and lines that start with # are skipped. A scenario may use these steps and no other. steps.js beside this file
+# defines exactly these patterns, and the realm's tests hold the two to each other. This file is guarded (YG-HV-01):
+# a looser pattern weakens every scenario check.
+#
+# In the browser, through the web app's port. A control is a button, link, tab, menu item, option, checkbox, radio or
+# switch, found by its accessible name; a field is found by its label.
+I open the home page
+I choose {string}
+I enter {string} in {string}
+the page says {string}
+no {string} control shows
+{string} still holds {string}
+#
+# Against the API's own port. An operation is named by its operationId in the API's contract; "with:" takes a JSON
+# doc string as the request's body. The reason of "the answer is" is the reason code of the answer's body.
+I call {string}
+I call {string} with:
+the answer is {int}
+the answer is {int} {string}
+I keep {string} as {string}
