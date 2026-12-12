@@ -26,8 +26,8 @@ var twelveSteps = []string{
 var boundSteps = []string{"contract", "plan-bound", "scenarios"}
 
 // everyStep is every step of the library.
-// changeSteps are the first planners of the change graph (CG-T12); they too have no legacy copy.
-var changeSteps = []string{"proposal", "change-spec"}
+// changeSteps are the planners of the change graph (CG-T12, CG-T13); they too have no legacy copy.
+var changeSteps = []string{"proposal", "change-spec", "change-plan"}
 
 var everyStep = slices.Concat(twelveSteps, boundSteps, changeSteps)
 

@@ -285,46 +285,59 @@ var planBoundSections = []section{
 // plan's prompt it replaces.
 type section struct{ name, replaces string }
 
-var (
-	sectionStart = regexp.MustCompile(`(?m)^<!-- plan-bound: ([a-z][a-z' -]*[a-z]) -->\n`)
-	sectionEnd   = "<!-- plan-bound end -->\n"
-)
+var sectionEnd = "<!-- plan-bound end -->\n"
+
+// sectionStartOf matches the line that starts a section of a copy of plan, such as <!-- plan-bound: name -->.
+func sectionStartOf(copy string) *regexp.Regexp {
+	return regexp.MustCompile(`(?m)^<!-- ` + regexp.QuoteMeta(copy) + `: ([a-z][a-z' -]*[a-z]) -->\n`)
+}
 
 // splitSections cuts plan-bound's prompt at its marked sections: the texts outside them (one more than the
 // sections) and the sections' names, in order. A section starts at a line <!-- plan-bound: name --> and ends after
 // a line <!-- plan-bound end -->.
 func splitSections(prompt string) (outside, names []string, err error) {
-	rest := prompt
+	return splitSectionsOf("plan-bound", prompt)
+}
+
+// splitSectionsOf is splitSections for the copy of plan with the given name: change-plan marks its sections the same
+// way, <!-- change-plan: name --> and <!-- change-plan end -->.
+func splitSectionsOf(copy, prompt string) (outside, names []string, err error) {
+	rest, marker, endLine := prompt, "<!-- "+copy, "<!-- "+copy+" end -->\n"
 	for {
-		loc := sectionStart.FindStringSubmatchIndex(rest)
+		loc := sectionStartOf(copy).FindStringSubmatchIndex(rest)
 		if loc == nil {
-			if strings.Contains(rest, sectionEnd) || strings.Contains(rest, "<!-- plan-bound") {
-				return nil, nil, fmt.Errorf("a marker of plan-bound outside a section: %q", rest)
+			if strings.Contains(rest, endLine) || strings.Contains(rest, marker) {
+				return nil, nil, fmt.Errorf("a marker of %s outside a section: %q", copy, rest)
 			}
 			return append(outside, rest), names, nil
 		}
 		before := rest[:loc[0]]
-		if strings.Contains(before, "<!-- plan-bound") {
-			return nil, nil, fmt.Errorf("a marker of plan-bound outside a section: %q", before)
+		if strings.Contains(before, marker) {
+			return nil, nil, fmt.Errorf("a marker of %s outside a section: %q", copy, before)
 		}
 		name := rest[loc[2]:loc[3]]
 		body := rest[loc[1]:]
-		end := strings.Index(body, sectionEnd)
+		end := strings.Index(body, endLine)
 		if end < 0 || end > 0 && body[end-1] != '\n' {
-			return nil, nil, fmt.Errorf("the section %q has no end line %q", name, strings.TrimSpace(sectionEnd))
+			return nil, nil, fmt.Errorf("the section %q has no end line %q", name, strings.TrimSpace(endLine))
 		}
-		if strings.Contains(body[:end], "<!-- plan-bound") {
+		if strings.Contains(body[:end], marker) {
 			return nil, nil, fmt.Errorf("the section %q holds another marker", name)
 		}
 		outside, names = append(outside, before), append(names, name)
-		rest = body[end+len(sectionEnd):]
+		rest = body[end+len(endLine):]
 	}
 }
 
 // planBoundDrift lists how plan-bound's prompt differs from plan's outside its sections: plan's prompt must be the
 // texts outside the sections, in order, with between each two the text its section's pin names.
 func planBoundDrift(plan, bound string, pins []section) []string {
-	outside, names, err := splitSections(bound)
+	return copyDrift("plan-bound", plan, bound, pins)
+}
+
+// copyDrift is planBoundDrift for the copy of plan with the given name, plan-bound or change-plan.
+func copyDrift(copy, plan, bound string, pins []section) []string {
+	outside, names, err := splitSectionsOf(copy, bound)
 	if err != nil {
 		return []string{err.Error()}
 	}
@@ -333,18 +346,18 @@ func planBoundDrift(plan, bound string, pins []section) []string {
 		want = append(want, p.name)
 	}
 	if !slices.Equal(names, want) {
-		return []string{fmt.Sprintf("plan-bound's sections are %q, want %q", names, want)}
+		return []string{fmt.Sprintf("%s's sections are %q, want %q", copy, names, want)}
 	}
 	var problems []string
 	if !strings.HasPrefix(plan, outside[0]) {
-		return []string{"plan-bound's prompt differs from plan's before its first section, " + pins[0].name}
+		return []string{copy + "'s prompt differs from plan's before its first section, " + pins[0].name}
 	}
 	rest := plan[len(outside[0]):]
 	for i, p := range pins {
 		next, replaced := outside[i+1], ""
 		if i == len(pins)-1 {
 			if !strings.HasSuffix(rest, next) {
-				return append(problems, "plan-bound's prompt differs from plan's after its last section, "+p.name)
+				return append(problems, copy+"'s prompt differs from plan's after its last section, "+p.name)
 			}
 			replaced = rest[:len(rest)-len(next)]
 		} else {
@@ -353,15 +366,15 @@ func planBoundDrift(plan, bound string, pins []section) []string {
 			}
 			j := strings.Index(rest, next)
 			if j < 0 {
-				return append(problems, fmt.Sprintf("plan-bound's prompt differs from plan's between its sections %s and %s",
-					p.name, pins[i+1].name))
+				return append(problems, fmt.Sprintf("%s's prompt differs from plan's between its sections %s and %s",
+					copy, p.name, pins[i+1].name))
 			}
 			replaced, rest = rest[:j], rest[j+len(next):]
 		}
 		if got := sha256Hex(replaced); got != p.replaces {
-			problems = append(problems, fmt.Sprintf("plan's text in place of plan-bound's section %q is not the one pinned "+
+			problems = append(problems, fmt.Sprintf("plan's text in place of %s's section %q is not the one pinned "+
 				"(sha256 %s, pinned %s): carry plan's change into the section, then pin the new hash. The text:\n%s",
-				p.name, got, p.replaces, replaced))
+				copy, p.name, got, p.replaces, replaced))
 		}
 	}
 	return problems
