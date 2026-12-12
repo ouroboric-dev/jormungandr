@@ -22,7 +22,7 @@ params:
     kind: duration
     default: 30m
     sets: timeout
-  # The scenarios rung's time limit (CS-T11c); a graph sets it through tasks.implement.scenarios-timeout.
+  # The scenarios rung's time limit (CS-T11c); a graph sets it through its loop node's param scenarios-timeout.
   scenarios-timeout:
     kind: duration
     default: 15m

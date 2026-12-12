@@ -88,23 +88,29 @@ func TestTheImplementScenariosLoopTakesScenariosTimeout(t *testing.T) {
 	}
 }
 
-// TestAGraphSetsTheScenariosTimeout: a loop use of implement-scenarios that sets scenarios-timeout resolves with that
-// ScenariosTimeout; one that does not resolves with the param's default, which is Gungnir's DefaultScenariosTimeout.
+// TestAGraphSetsTheScenariosTimeout: a loop use of implement-scenarios that sets scenarios-timeout, with with or
+// through a graph param whose sets names the loop node's param, resolves with that ScenariosTimeout; one that does
+// not resolves with the param's default, which is Gungnir's DefaultScenariosTimeout.
 func TestAGraphSetsTheScenariosTimeout(t *testing.T) {
 	use := "loop: jormungandr/implement-scenarios"
+	if !strings.Contains(scenariosGraph, use+" }") || !strings.Contains(scenariosGraph, "\nnodes:\n") {
+		t.Fatalf("the scenarios graph has no %q or no nodes", use)
+	}
 	for _, c := range []struct {
-		with string
-		want schema.Duration
+		name, with, params string
+		want               schema.Duration
 	}{
-		{"", schema.DefaultScenariosTimeout},
-		{", with: { scenarios-timeout: 25m }", schema.Duration(25 * time.Minute)},
+		{"unset", "", "", schema.DefaultScenariosTimeout},
+		{"with", ", with: { scenarios-timeout: 25m }", "", schema.Duration(25 * time.Minute)},
+		{"a graph param", "",
+			"params:\n  scenarios-time: { kind: duration, default: 40m, sets: tasks.implement.scenarios-timeout }\n",
+			schema.Duration(40 * time.Minute)},
 	} {
-		if !strings.Contains(scenariosGraph, use+" }") {
-			t.Fatalf("the scenarios graph has no %q", use)
-		}
-		res := mustResolve(t, strings.Replace(scenariosGraph, use+" }", use+c.with+" }", 1))
+		graph := strings.Replace(scenariosGraph, use+" }", use+c.with+" }", 1)
+		graph = strings.Replace(graph, "\nnodes:\n", "\n"+c.params+"nodes:\n", 1)
+		res := mustResolve(t, graph)
 		if got := nodeByID(t, res.Flat, "implement").ScenariosTimeout; got != c.want {
-			t.Errorf("with %q: scenarios_timeout = %v, want %v", c.with, time.Duration(got), time.Duration(c.want))
+			t.Errorf("%s: scenarios_timeout = %v, want %v", c.name, time.Duration(got), time.Duration(c.want))
 		}
 	}
 	if schema.DefaultScenariosTimeout != schema.Duration(15*time.Minute) {
@@ -151,7 +157,7 @@ func TestTheImplementScenariosDriftTestFailsOnDrift(t *testing.T) {
 		{"implement-scenarios changes a default", "implement-scenarios", "default: 60", "default: 70"},
 		{"implement-scenarios loses scenarios: true", "implement-scenarios", "scenarios: true\n", ""},
 		{"implement-scenarios loses the input scenarios", "implement-scenarios", ", scenarios, ", ", "},
-		{"implement-scenarios loses the param scenarios-timeout", "implement-scenarios", "  scenarios-timeout:\n", "  gone:\n"},
+		{"implement-scenarios loses the param scenarios-timeout", "implement-scenarios", scenariosTimeoutParam, ""},
 		{"implement-scenarios changes scenarios-timeout's default", "implement-scenarios", "default: 15m", "default: 20m"},
 		{"implement-scenarios gains another param", "implement-scenarios", "params:\n",
 			"params:\n  rounds:\n    kind: count\n    default: 2\n    sets: attempts\n"},
@@ -175,7 +181,7 @@ func TestTheImplementScenariosDriftTestFailsOnDrift(t *testing.T) {
 
 // scenariosTimeoutParam is the one param implement-scenarios has and implement has not, with its comment: the
 // scenarios rung's time limit (CS-T11c).
-const scenariosTimeoutParam = `  # The scenarios rung's time limit (CS-T11c); a graph sets it through tasks.implement.scenarios-timeout.
+const scenariosTimeoutParam = `  # The scenarios rung's time limit (CS-T11c); a graph sets it through its loop node's param scenarios-timeout.
   scenarios-timeout:
     kind: duration
     default: 15m
