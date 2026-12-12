@@ -74,8 +74,48 @@ func TestTheImplementLoopAndTheBoundPromptsAreUnchanged(t *testing.T) {
 	}
 }
 
+// TestTheImplementScenariosLoopTakesScenariosTimeout: implement-scenarios has the param scenarios-timeout, a duration
+// of 15m by default that sets the loop's scenarios_timeout, the scenarios rung's time limit (CS-T11c).
+func TestTheImplementScenariosLoopTakesScenariosTimeout(t *testing.T) {
+	l, err := schema.ParseLoop(implementScenariosFile, readFile(t, implementScenariosFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, ok := l.Params["scenarios-timeout"]
+	if !ok || p.Kind != schema.ParamDuration || fmt.Sprint(p.Default) != "15m" || p.Sets != "scenarios_timeout" {
+		t.Errorf("implement-scenarios' param scenarios-timeout = %+v (present %v), want kind duration, default 15m, "+
+			"sets scenarios_timeout", p, ok)
+	}
+}
+
+// TestAGraphSetsTheScenariosTimeout: a loop use of implement-scenarios that sets scenarios-timeout resolves with that
+// ScenariosTimeout; one that does not resolves with the param's default, which is Gungnir's DefaultScenariosTimeout.
+func TestAGraphSetsTheScenariosTimeout(t *testing.T) {
+	use := "loop: jormungandr/implement-scenarios"
+	for _, c := range []struct {
+		with string
+		want schema.Duration
+	}{
+		{"", schema.DefaultScenariosTimeout},
+		{", with: { scenarios-timeout: 25m }", schema.Duration(25 * time.Minute)},
+	} {
+		if !strings.Contains(scenariosGraph, use+" }") {
+			t.Fatalf("the scenarios graph has no %q", use)
+		}
+		res := mustResolve(t, strings.Replace(scenariosGraph, use+" }", use+c.with+" }", 1))
+		if got := nodeByID(t, res.Flat, "implement").ScenariosTimeout; got != c.want {
+			t.Errorf("with %q: scenarios_timeout = %v, want %v", c.with, time.Duration(got), time.Duration(c.want))
+		}
+	}
+	if schema.DefaultScenariosTimeout != schema.Duration(15*time.Minute) {
+		t.Errorf("Gungnir's DefaultScenariosTimeout is %v, and the param's default 15m no longer matches it",
+			time.Duration(schema.DefaultScenariosTimeout))
+	}
+}
+
 // TestImplementScenariosIsACopyOfImplement: implement-scenarios' loop.yaml is implement's, but for its header, its
-// name, scenarios: true and the input scenarios. Its header says where it came from, at which commit, and why.
+// name, scenarios: true, the input scenarios and the param scenarios-timeout. Its header says where it came from, at
+// which commit, and why.
 func TestImplementScenariosIsACopyOfImplement(t *testing.T) {
 	head, body := yamlHeader(string(readFile(t, implementScenariosFile)))
 	implHead, implBody := yamlHeader(string(readFile(t, loopFile)))
@@ -97,7 +137,7 @@ func TestImplementScenariosIsACopyOfImplement(t *testing.T) {
 }
 
 // TestTheImplementScenariosDriftTestFailsOnDrift proves the drift test: a change to either loop that is not one of
-// implement-scenarios' three is found, and so is a copy that loses one of the three.
+// implement-scenarios' four is found, and so is a copy that loses one of the four.
 func TestTheImplementScenariosDriftTestFailsOnDrift(t *testing.T) {
 	_, body := yamlHeader(string(readFile(t, implementScenariosFile)))
 	_, implBody := yamlHeader(string(readFile(t, loopFile)))
@@ -111,6 +151,12 @@ func TestTheImplementScenariosDriftTestFailsOnDrift(t *testing.T) {
 		{"implement-scenarios changes a default", "implement-scenarios", "default: 60", "default: 70"},
 		{"implement-scenarios loses scenarios: true", "implement-scenarios", "scenarios: true\n", ""},
 		{"implement-scenarios loses the input scenarios", "implement-scenarios", ", scenarios, ", ", "},
+		{"implement-scenarios loses the param scenarios-timeout", "implement-scenarios", "  scenarios-timeout:\n", "  gone:\n"},
+		{"implement-scenarios changes scenarios-timeout's default", "implement-scenarios", "default: 15m", "default: 20m"},
+		{"implement-scenarios gains another param", "implement-scenarios", "params:\n",
+			"params:\n  rounds:\n    kind: count\n    default: 2\n    sets: attempts\n"},
+		{"implement gains the param scenarios-timeout", "implement", "    sets: timeout\n",
+			"    sets: timeout\n" + scenariosTimeoutParam},
 	} {
 		b, i := body, implBody
 		target := &i
@@ -127,17 +173,27 @@ func TestTheImplementScenariosDriftTestFailsOnDrift(t *testing.T) {
 	}
 }
 
-// implementScenariosChanges are implement-scenarios' three changes to implement's manifest, each as the text of
-// implement-scenarios and the text of implement it stands in place of: its name, scenarios: true, and the input
-// scenarios, right after api_contract.
+// scenariosTimeoutParam is the one param implement-scenarios has and implement has not, with its comment: the
+// scenarios rung's time limit (CS-T11c).
+const scenariosTimeoutParam = `  # The scenarios rung's time limit (CS-T11c); a graph sets it through tasks.implement.scenarios-timeout.
+  scenarios-timeout:
+    kind: duration
+    default: 15m
+    sets: scenarios_timeout
+`
+
+// implementScenariosChanges are implement-scenarios' four changes to implement's manifest, each as the text of
+// implement-scenarios and the text of implement it stands in place of: its name, scenarios: true, the input
+// scenarios, right after api_contract, and the param scenarios-timeout, right after timeout.
 var implementScenariosChanges = []struct{ copy, implement string }{
 	{"\nname: implement-scenarios\n", "\nname: implement\n"},
 	{"\nscenarios: true\n", "\n"},
 	{", api_contract, scenarios, ", ", api_contract, "},
+	{"    sets: timeout\n" + scenariosTimeoutParam, "    sets: timeout\n"},
 }
 
 // implementScenariosDrift lists how implement-scenarios' manifest (its body, with no header) differs from
-// implement's: a change of the three it lacks or makes twice, and any other difference.
+// implement's: a change of the four it lacks or makes twice, and any other difference.
 func implementScenariosDrift(body, implBody string) []string {
 	body = "\n" + body
 	for _, c := range implementScenariosChanges {
@@ -148,7 +204,8 @@ func implementScenariosDrift(body, implBody string) []string {
 	}
 	if got := body[1:]; got != implBody {
 		return []string{fmt.Sprintf("loops/implement-scenarios/loop.yaml differs from loops/implement/loop.yaml in more "+
-			"than its header, its name, scenarios: true and the input scenarios: copy the change to implement here\n"+
+			"than its header, its name, scenarios: true, the input scenarios and the param scenarios-timeout: copy the "+
+			"change to implement here\n"+
 			"--- implement-scenarios as implement:\n%s--- implement:\n%s", got, implBody)}
 	}
 	return nil
