@@ -128,6 +128,26 @@ var contractRules = []string{
 	wrapCommand, "never retype the document",
 }
 
+// contractRealmRules are the rules that gungnir#85 and #88 add to the contract's check, which the realms' checks read
+// by: helheim-go's authorisation rung names one test after an operationId whatever the case of its first letter, and
+// midgard-react's probe reads only an operation's responses and the upper-case range keys.
+var contractRealmRules = []string{
+	"declares a non-empty `responses`",
+	"`4XX`", "`5XX`", "never `4xx`",
+	"no YAML merge key (`<<`)", "write each mapping in place",
+	"differ only in the case of their first letter", "`getGallery` and `GetGallery`",
+}
+
+// TestTheContractPromptTeachesTheRealmsRules: the prompt names each rule that the realms' checks need of a contract.
+func TestTheContractPromptTeachesTheRealmsRules(t *testing.T) {
+	prompt := strings.Join(strings.Fields(promptOf(t, "contract")), " ")
+	for _, want := range contractRealmRules {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("steps/contract/prompt.md does not say %q", want)
+		}
+	}
+}
+
 // wrapCommand turns the drafted document into the answer's JSON file. The work image carries node at /opt/ygg/bin.
 const wrapCommand = "/opt/ygg/bin/node -e 'const fs=require(\"fs\");fs.writeFileSync(\"out/contract.json\"," +
 	"JSON.stringify({openapi:fs.readFileSync(\"out/openapi.yaml\",\"utf8\")}))'"
@@ -171,10 +191,19 @@ func TestTheContractPromptsExamplePassesTheCheck(t *testing.T) {
 		t.Errorf("the example contract, wrapped as the answer, is refused by %s: %v", schema.ContractAPI, err)
 	}
 	opName := regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*$`)
+	firsts := map[string]string{}
 	for _, op := range ops {
 		if !opName.MatchString(op.ID) {
 			t.Errorf("the example's operationId %q is not letters and digits, starting with a letter", op.ID)
 		}
+		folded := strings.ToLower(op.ID[:1]) + op.ID[1:]
+		if other, ok := firsts[folded]; ok {
+			t.Errorf("the example's operationIds %s and %s differ only in the case of their first letter", other, op.ID)
+		}
+		firsts[folded] = op.ID
+	}
+	if strings.Contains(blocks[0], "<<") || regexp.MustCompile(`"[45]xx"`).MatchString(blocks[0]) {
+		t.Error("the example contract holds a YAML merge key or a lower-case range key")
 	}
 	for _, want := range []schema.APIOperation{
 		{ID: "getHealth", Method: "GET", Path: schema.HealthPath},

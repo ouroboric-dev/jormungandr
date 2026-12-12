@@ -42,27 +42,31 @@ Your contract obeys every rule below. `check` refuses a contract that breaks mos
 read the contract by all of them, for every task.
 
 1. **One OpenAPI 3.1 document.** It starts with `openapi: 3.1.0`, and has `info` (a `title` and a `version`) and
-   `paths`. It is one YAML document, and no mapping holds a key twice.
+   `paths`. It is one YAML document, and no mapping holds a key twice. It has no YAML merge key (`<<`) anywhere:
+   write each mapping in place.
 2. **Every path starts with `/api/`.** The API serves each operation at exactly its path, and the web server
    forwards `/api/...` to the API unchanged.
 3. **The health route stays.** The API template already serves `GET /api/healthz`, with the operationId
    `getHealth`. Keep it as the example below gives it. No task builds it.
 4. **Every operation has an `operationId`.** No two operations share one. An operationId is letters and digits
    only, starting with a letter: no space, `-`, `_` or `.`. It has at most 200 characters. Write a verb and a noun in
-   lower camel case: `signUp`, `listGalleries`, `getGallery`. The tasks name the operations they build by these ids,
-   and the scenarios call them by them.
-5. **Every error answer has a reason code.** Each 4xx and 5xx answer, and a `default` answer with content, has
-   content, and the schema of each media type of the answer requires a reason code: a string property whose values
-   are listed with `enum` or `const`. Put it at the top level of the body, or in a required object property of the
-   body (one level down). Name it in `required` and in `properties`: a reason code inside `oneOf` or `anyOf` is not
-   read, and the members of an `allOf` are merged. An error answer with no content is refused. When the API leaf's
-   rules give the shape of an error body, keep that shape and make its string the reason code:
-   `{"error": "email_taken"}`.
-6. **Only local `$ref`s.** A `$ref` points into this document, such as `#/components/schemas/Error`. No other file,
+   lower camel case: `signUp`, `listGalleries`, `getGallery`. No two operationIds differ only in the case of their
+   first letter, such as `getGallery` and `GetGallery`: the API leaf names one test after both. The tasks name the
+   operations they build by these ids, and the scenarios call them by them.
+5. **Every operation declares its answers.** Each operation declares a non-empty `responses`. A range of statuses is
+   written in upper case: `4XX`, `5XX`, never `4xx`.
+6. **Every error answer has a reason code.** Each error answer (a status from 400 to 599, or the range `4XX` or
+   `5XX`), and a `default` answer with content, has content, and the schema of each media type of the answer requires
+   a reason code: a string property whose values are listed with `enum` or `const`. Put it at the top level of the
+   body, or in a required object property of the body (one level down). Name it in `required` and in `properties`: a
+   reason code inside `oneOf` or `anyOf` is not read, and the members of an `allOf` are merged. An error answer with
+   no content is refused. When the API leaf's rules give the shape of an error body, keep that shape and make its
+   string the reason code: `{"error": "email_taken"}`.
+7. **Only local `$ref`s.** A `$ref` points into this document, such as `#/components/schemas/Error`. No other file,
    and no address.
-7. **Each path item is written in place:** no `$ref` for a path item. A `$ref` may stand for a schema, an answer or
+8. **Each path item is written in place:** no `$ref` for a path item. A `$ref` may stand for a schema, an answer or
    a request body.
-8. **At most 1 MiB of text.**
+9. **At most 1 MiB of text.**
 
 ### What the contract says
 
