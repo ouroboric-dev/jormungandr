@@ -8,7 +8,7 @@ import (
 )
 
 // The step change-plan (change 2026-12-12-change-graph, CG-T13, spec §3.6): a copy of plan that plans the tasks of a
-// change from the delta, the proposal and a copy of the project. It differs from plan in three marked sections, as
+// change from the delta, the proposal and a copy of the project. It differs from plan in marked sections (five, for four changes), as
 // plan-bound does, and the drift test here is plan-bound's, by the same helpers.
 
 // changePlanSections are the sections of steps/change-plan/prompt.md that differ from steps/plan/prompt.md, in their
@@ -44,9 +44,9 @@ func TestTheChangePlanDriftTestFailsOnDrift(t *testing.T) {
 		{"plan changes its last lines", "plan", "and what is built\nfirst.", "and what is built first."},
 		{"plan changes inside the text of the first section", "plan", "Its leaves are the only layers", "Its leaves are the only layer"},
 		{"plan changes inside the text of the second section", "plan", "is the words the implementer reads, whole.", "is the words the implementer reads."},
-		{"plan changes inside the text of the third section", "plan", "A component the product has unchanged", "A component the product has"},
-		{"plan changes inside the text of the fourth section", "plan", "The contract first.", "The contract second."},
-		{"plan changes inside the text of the fifth section", "plan", "No task makes the API serve the web", "No task makes the API serve the web site"},
+		{"plan changes inside the text of the fourth section", "plan", "A component the product has unchanged", "A component the product has"},
+		{"plan changes inside the text of the third section", "plan", "The contract first.", "The contract second."},
+		{"plan changes inside the text of the last section", "plan", "No task makes the API serve the web", "No task makes the API serve the web site"},
 		{"change-plan loses a section's end", "change-plan", "<!-- change-plan end -->\n", ""},
 	} {
 		p, b := plan, change
@@ -108,7 +108,7 @@ func TestTheChangePlanPromptAsksForFilesAndFunctions(t *testing.T) {
 			t.Errorf("steps/change-plan/prompt.md does not say %q", want)
 		}
 	}
-	for _, never := range []string{"inputs/project", "Your input `design`", "A change has no screens"} {
+	for _, never := range []string{"ui-design", "inputs/project", "Your input `design`", "A change has no screens"} {
 		if strings.Contains(prompt, never) {
 			t.Errorf("steps/change-plan/prompt.md says %q", never)
 		}
@@ -145,7 +145,7 @@ func TestTheChangePlanPromptAsksForNoApiPathOrContractUnconditionally(t *testing
 		"only where the realm asks", "Where the rules ask for none of these, a task has no `contract`",
 		"where the rules of the task's leaf (your input `realm_rules`) ask for a contract",
 		"a task follows its leaf's realm rules",
-		"There is no `ui-design`.", "found in `project/`",
+		"No user interface design.", "found in `project/`",
 	} {
 		if !strings.Contains(strings.ToLower(prompt), strings.ToLower(want)) {
 			t.Errorf("steps/change-plan/prompt.md does not say %q", want)

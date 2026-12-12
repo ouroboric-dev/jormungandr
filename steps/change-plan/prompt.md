@@ -79,7 +79,7 @@ Each task is one object. This is a task, with the placeholders in angle brackets
 - **A thin working slice first.** The first tasks end with something a person can run, even if small. Later
   tasks add to it.
 <!-- change-plan: no user interface design -->
-- **There is no `ui-design`.** No task names a prototype or lists a view. A task that changes a page names its files and
+- **No user interface design.** No task names a prototype or lists a view. A task that changes a page names its files and
   components, found in `project/`.
 <!-- change-plan end -->
 - **Tests belong to tasks.** Do not make a task of "write tests". Each task has its own, written first.
@@ -91,9 +91,8 @@ Each task is one object. This is a task, with the placeholders in angle brackets
 <!-- change-plan: the start script and the web app only where the realm asks -->
 - **Each task stays in its leaf.** No task writes any file outside its leaf. Where the rules of a leaf's realm (your
   input `realm_rules`) say that the factory writes the project's `start.sh`, no task writes a `start.sh` anywhere,
-  `/app/start.sh` included. Where they say the API does not serve the web app, no task makes it. Where they say neither,
-  a task follows its leaf's realm rules. A task that reads a variable of the runtime names it as its realm's rules or
-  the spec do.
+  `/app/start.sh` included. Where they do not, a task follows its leaf's realm rules about it. No task makes the API serve the web
+  app. A task that reads a variable of the runtime names it as its realm's rules or the spec do.
 <!-- change-plan end -->
 - **No task for what is not in the spec.** No cleanup, refactoring or tooling tasks.
 - Acceptance criteria are checkable by a test or by using the product. Two to five for each task.

@@ -64,7 +64,7 @@ func TestTheChangeStepPromptsSayWhatTheyRead(t *testing.T) {
 				t.Errorf("steps/%s/prompt.md lacks %q", name, w)
 			}
 		}
-		if name != "change-plan" && strings.Contains(p, "ui-design") { // change-plan says there is none
+		if strings.Contains(p, "ui-design") {
 			t.Errorf("steps/%s/prompt.md names ui-design", name)
 		}
 		if strings.Contains(p, "inputs/project") {
