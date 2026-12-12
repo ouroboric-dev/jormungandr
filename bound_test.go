@@ -50,14 +50,20 @@ func TestTheContractStepsManifestParses(t *testing.T) {
 }
 
 // TestThePlanBoundStepsManifestParses: plan-bound answers a plan, and reads the binding contract as its input
-// contract, the id of the contract step's node in a graph.
+// contract, the id of the contract step's node in a graph, and the scenarios as its input feature-scenarios, which a
+// graph binds to its scenarios node (CS-T12b). It is not named scenarios: that is the loop's built-in source.
 func TestThePlanBoundStepsManifestParses(t *testing.T) {
 	s := parseStepFile(t, "plan-bound")
 	if s.Name != "plan-bound" || s.Output != string(schema.ContractPlan) {
 		t.Errorf("plan-bound = %+v", s)
 	}
-	if !slices.Contains(s.Input, "contract") {
-		t.Errorf("plan-bound's input %v lacks contract", s.Input)
+	for _, in := range []string{"contract", "feature-scenarios"} {
+		if !slices.Contains(s.Input, in) {
+			t.Errorf("plan-bound's input %v lacks %s", s.Input, in)
+		}
+	}
+	if slices.Contains(s.Input, schema.SourceScenarios) {
+		t.Errorf("plan-bound's input %v holds %s, the loop's built-in source", s.Input, schema.SourceScenarios)
 	}
 }
 
@@ -75,7 +81,8 @@ func TestEachBoundStepsPromptNamesItsInputs(t *testing.T) {
 }
 
 // boundGraph is a graph that uses contract and plan-bound as software-scenarios will: the contract step's node is
-// contract, and plan-bound's node is plan, the input of reuse-review and of the tasks.
+// contract, and plan-bound's node is plan, the input of reuse-review and of the tasks. It has no scenarios node, so
+// it leaves plan-bound's input feature-scenarios unbound on purpose.
 const boundGraph = `name: all
 version: 1.0.0
 schema: 3
@@ -88,7 +95,7 @@ nodes:
   - { id: ui-outline, step: jormungandr/ui-outline }
   - { id: ui-recipes, step: jormungandr/ui-recipes }
   - { id: ui-design, kind: fanout, over: ui-outline, assemble: ygg.ui/v1, parallel: 1, nodes: [{ id: ui-screen, step: jormungandr/ui-screen }] }
-  - { id: plan, step: jormungandr/plan-bound }
+  - { id: plan, step: jormungandr/plan-bound, bind: { feature-scenarios: null } }
   - { id: reuse-review, step: jormungandr/reuse-review, reviews: plan }
   - { id: tasks, kind: foreach, over: tasks, nodes: [{ id: implement, loop: jormungandr/implement }] }
   - { id: grade, kind: grade }
@@ -111,6 +118,23 @@ func TestABoundGraphResolves(t *testing.T) {
 	if !slices.Contains(plan.Input, "contract") || plan.MaxTurns != 40 || plan.Timeout != schema.Duration(30*time.Minute) {
 		t.Errorf("plan-bound resolved to input %v, max_turns %d, timeout %v; want contract among them, 40, 30m",
 			plan.Input, plan.MaxTurns, time.Duration(plan.Timeout))
+	}
+	if !slices.Equal(plan.Unbound, []string{"feature-scenarios"}) {
+		t.Errorf("plan-bound resolved to unbound %v, want [feature-scenarios]", plan.Unbound)
+	}
+}
+
+// TestABoundGraphMustBindTheScenarios: a graph that uses plan-bound with no scenarios node and no bind of
+// feature-scenarios does not resolve, and the error names the input, so the graph writes
+// bind: { feature-scenarios: null }.
+func TestABoundGraphMustBindTheScenarios(t *testing.T) {
+	bind := ", bind: { feature-scenarios: null }"
+	if !strings.Contains(boundGraph, bind) {
+		t.Fatalf("the bound graph has no %q", bind)
+	}
+	_, err := resolveGraph(t, strings.Replace(boundGraph, bind, "", 1))
+	if err == nil || !strings.Contains(err.Error(), "feature-scenarios") {
+		t.Errorf("a graph that leaves feature-scenarios out resolved with error %v; want one that names it", err)
 	}
 }
 
@@ -269,6 +293,45 @@ func TestThePlanBoundPromptNamesOperationsAndAsksNoContractText(t *testing.T) {
 	}
 }
 
+// TestThePlanBoundPromptTeachesTheScenariosField: each task names in its field scenarios the scenarios it unblocks,
+// by the rules of the plan check (gungnir schema/ready_scenarios.go, CS-T10), which Odin runs on the plan (CS-T16):
+// every scenario is named, only known ids are named, a web task names each @browser scenario, and a scenario's last
+// naming task comes after each task that builds an operation it calls, since the scenario runs from that task's loop
+// on (CS-T12b).
+func TestThePlanBoundPromptTeachesTheScenariosField(t *testing.T) {
+	prompt := strings.Join(strings.Fields(promptOf(t, "plan-bound")), " ")
+	for _, want := range []string{
+		"input `feature-scenarios`", "`\"scenarios\"`", "It may be None",
+		"Every scenario of your input `feature-scenarios` is named by at least one task",
+		"A task names only the ids of your input",
+		"A `@browser` scenario is named by a task of the web leaf",
+		"its last naming task comes after every task that builds an operation its \"I call\" lines call",
+		"A scenario first runs in the loop of its last naming task",
+		"Example Studio", "`getVersion`", `"scenarios": ["S01", "S02"]`,
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("steps/plan-bound/prompt.md does not say %q", want)
+		}
+	}
+}
+
+// TestThePlanBoundPromptNamesOnlyItsInputs: in a graph with scenarios, the prompt names, in backticks, no built-in
+// source and no node that the step does not declare (gungnir's CheckPrompts refuses such a prompt when a graph
+// loads). The task field scenarios is the loop's built-in source too, so the prompt writes it as the JSON key.
+func TestThePlanBoundPromptNamesOnlyItsInputs(t *testing.T) {
+	res := mustResolve(t, scenariosGraph)
+	var ids []string
+	for _, n := range res.Flat.All() {
+		ids = append(ids, n.ID)
+	}
+	input := parseStepFile(t, "plan-bound").Input
+	for _, name := range schema.PromptInputs(promptOf(t, "plan-bound"), ids) {
+		if !slices.Contains(input, name) {
+			t.Errorf("steps/plan-bound/prompt.md names the input `%s`, which the step does not declare", name)
+		}
+	}
+}
+
 // planBoundSections are the sections of steps/plan-bound/prompt.md that differ from steps/plan/prompt.md, in their
 // order, each with the sha256 of the text of plan's prompt that it stands in place of. A change to plan inside such a
 // text fails the drift test until the section takes the change in and its pin moves.
@@ -277,6 +340,8 @@ var planBoundSections = []section{
 	{"the example task", "87bfdeb026767020da4154fc53d9c42ea7d3fc0a5583eadb0d7e7c8c76df92e4"},
 	{"operations and no contract field", "54301de2cda0a7d1d156468252b8f03ebd11a2482dfb5e5b61769473f7db71e8"},
 	{"each task builds the binding contract", "5e97d3a9ff94307fbb6208ec93c77473ea65f329272626f466cadf1b5abd18eb"},
+	// CS-T12b: an insertion, so it stands in place of no text of plan's (the sha256 of nothing).
+	{"each task names the scenarios it unblocks", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
 	{"the views and their examples", "141fdce333e0d63dae75d6dd2c1986397bffe8b23218eb0d9224d7b12d58220e"},
 	{"a task agrees with its leaf's rules", "1974632bfa5596de789c358ef21061d470e40df6659ffa9afb22f641999bb32b"},
 }
@@ -401,6 +466,10 @@ func TestThePlanBoundDriftTestFailsOnDrift(t *testing.T) {
 		{"plan changes inside a section's text", "plan", "A task that adds or calls a route also has `contract`",
 			"A task that adds a route also has `contract`"},
 		{"plan-bound loses a section's end", "plan-bound", sectionEnd, ""},
+		{"plan-bound gains a section no pin names", "plan-bound", "- **Tests belong to tasks.**",
+			"<!-- plan-bound: one more -->\n- More.\n" + sectionEnd + "- **Tests belong to tasks.**"},
+		{"plan-bound changes the text beside its scenarios section", "plan-bound", "Later\n  tasks add to it.",
+			"Later\n  tasks add more."},
 	} {
 		p, b := plan, bound
 		target := &p
@@ -417,8 +486,8 @@ func TestThePlanBoundDriftTestFailsOnDrift(t *testing.T) {
 	}
 }
 
-// TestPlanBoundsManifestIsACopyOfPlans: plan-bound's step.yaml is plan's, but for its header, its name and the input
-// contract. Its header says where it came from, at which commit, and why.
+// TestPlanBoundsManifestIsACopyOfPlans: plan-bound's step.yaml is plan's, but for its header, its name and the inputs
+// contract and feature-scenarios. Its header says where it came from, at which commit, and why.
 func TestPlanBoundsManifestIsACopyOfPlans(t *testing.T) {
 	head, body := yamlHeader(string(readFile(t, path.Join("steps", "plan-bound", "step.yaml"))))
 	planHead, planBody := yamlHeader(string(readFile(t, path.Join("steps", "plan", "step.yaml"))))
@@ -435,18 +504,29 @@ func TestPlanBoundsManifestIsACopyOfPlans(t *testing.T) {
 	}
 	if got := planBoundManifestAsPlan(body); got != planBody {
 		t.Errorf("steps/plan-bound/step.yaml differs from steps/plan/step.yaml in more than its header, its name and "+
-			"the input contract: copy the change to plan here, or make it a section of its own\n--- plan-bound as plan:\n%s"+
-			"--- plan:\n%s", got, planBody)
+			"the inputs contract and feature-scenarios: copy the change to plan here, or make it a section of its own"+
+			"\n--- plan-bound as plan:\n%s--- plan:\n%s", got, planBody)
 	}
-	if got := planBoundManifestAsPlan(strings.Replace(body, "version: 1.0.0", "version: 1.1.0", 1)); got == planBody {
-		t.Error("the manifest's drift test finds no drift in a changed version")
+	for _, c := range []struct{ name, old, new string }{
+		{"a changed version", "version: 1.0.0", "version: 1.1.0"},
+		{"one more input", ", date]", ", date, brief]"},
+		{"no feature-scenarios", ", feature-scenarios, ", ", "},
+		{"feature-scenarios renamed scenarios", ", feature-scenarios, ", ", scenarios, "},
+	} {
+		if !strings.Contains(body, c.old) {
+			t.Fatalf("%s: plan-bound's manifest has no %q", c.name, c.old)
+		}
+		if got := planBoundManifestAsPlan(strings.Replace(body, c.old, c.new, 1)); got == planBody {
+			t.Errorf("the manifest's drift test finds no drift in %s", c.name)
+		}
 	}
 }
 
-// planBoundManifestAsPlan undoes plan-bound's two changes to plan's manifest: its name and the input contract.
+// planBoundManifestAsPlan undoes plan-bound's changes to plan's manifest: its name and the inputs contract and
+// feature-scenarios.
 func planBoundManifestAsPlan(body string) string {
 	body = strings.Replace(body, "name: plan-bound\n", "name: plan\n", 1)
-	return strings.Replace(body, ", realm_rules, contract, ", ", realm_rules, ", 1)
+	return strings.Replace(body, ", realm_rules, contract, feature-scenarios, ", ", realm_rules, ", 1)
 }
 
 // yamlHeader splits a YAML file into its header, the comment lines before the first line that is not one, and the

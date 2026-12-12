@@ -86,6 +86,24 @@ Each task is one object. This is a task of the API leaf, with the placeholders i
 <!-- plan-bound end -->
 - **A thin working slice first.** The first tasks end with something a person can run, even if small. Later
   tasks add to it.
+<!-- plan-bound: each task names the scenarios it unblocks -->
+- **Each task names the scenarios it unblocks.** Your input `feature-scenarios` holds the product's scenarios:
+  feature files in Gherkin. Each scenario has an id tag, such as `@S01`, and a level, `@api` or `@browser`, and its
+  "I call" lines name the operations it calls. It may be None: then the run has no scenarios, and every task leaves
+  `"scenarios"` out. Otherwise each task lists in `"scenarios"` the ids, without the `@`, of the scenarios that need
+  its work. A scenario first runs in the loop of its last naming task, in build order, then in that task's move and
+  in every later task, so the agent that can fix it sees it fail. The plan check refuses the plan unless:
+  - Every scenario of your input `feature-scenarios` is named by at least one task: the tasks whose work it needs.
+  - A task names only the ids of your input, each once.
+  - A `@browser` scenario is named by a task of the web leaf, the leaf whose pages the browser opens.
+  - For each scenario, its last naming task comes after every task that builds an operation its "I call" lines
+    call. Before that task, the operation does not exist, and the scenario would fail.
+
+  For example, Example Studio has S01 (`@api`: I call `getVersion`) and S02 (`@browser`: the home page shows the
+  version the API answers). The API task that lists `getVersion` in `operations` has `"scenarios": ["S01", "S02"]`.
+  The web task that shows the version, built after it, has `"scenarios": ["S02"]`. S01 runs from the API task's
+  loop on, and S02 from the web task's.
+<!-- plan-bound end -->
 - **A task that builds a screen names its prototype**, the path your input `ui-design` gives for that screen,
   and puts into its text what the builder needs from the design: the screen's layout, sections and states, the base
   components it uses, and the recipe of each of the product's own components it builds, whole. A component comes

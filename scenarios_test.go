@@ -61,7 +61,8 @@ func TestTheImplementScenariosLoopParses(t *testing.T) {
 var pinnedParts = []struct{ file, sha256 string }{
 	{"loops/implement/loop.yaml", "9368ada42e18b4b2598451290d59e9c6662601a2dba801a39d0f6ccf3e015ed1"},
 	{"steps/contract/prompt.md", "8117e9542810edc46a0895778f4627d37186355e419ce7ba5389c17690293e9b"},
-	{"steps/plan-bound/prompt.md", "f71bdb19c57257154a223db6cf5f1310ee75f2b0070498d0893a9ff95295ad84"},
+	// moved by CS-T12b, whose section teaches the scenarios a task names
+	{"steps/plan-bound/prompt.md", "d475e895df9285663f542349397ae06fb3b0aad30c4e3d0f3412bfd5c644753f"},
 }
 
 // TestTheImplementLoopAndTheBoundPromptsAreUnchanged: implement's manifest and the bound steps' prompts keep their
@@ -219,6 +220,7 @@ func implementScenariosDrift(body, implBody string) []string {
 
 // scenariosGraph is a graph that uses the step scenarios and the loop implement-scenarios as software-scenarios will:
 // the scenarios step's node reads the contract node's output, and is not named scenarios, the loop's built-in source.
+// plan-bound reads its output as its input feature-scenarios.
 const scenariosGraph = `name: all
 version: 1.0.0
 schema: 3
@@ -232,7 +234,7 @@ nodes:
   - { id: ui-recipes, step: jormungandr/ui-recipes }
   - { id: ui-design, kind: fanout, over: ui-outline, assemble: ygg.ui/v1, parallel: 1, nodes: [{ id: ui-screen, step: jormungandr/ui-screen }] }
   - { id: write-scenarios, step: jormungandr/scenarios }
-  - { id: plan, step: jormungandr/plan-bound }
+  - { id: plan, step: jormungandr/plan-bound, bind: { feature-scenarios: write-scenarios } }
   - { id: reuse-review, step: jormungandr/reuse-review, reviews: plan }
   - { id: tasks, kind: foreach, over: tasks, nodes: [{ id: implement, loop: jormungandr/implement-scenarios }] }
   - { id: grade, kind: grade }
@@ -252,6 +254,12 @@ func TestAScenariosGraphResolves(t *testing.T) {
 		!slices.Contains(s.Input, schema.SourceScenarioSteps) || s.MaxTurns != 40 || s.Timeout != schema.Duration(30*time.Minute) {
 		t.Errorf("scenarios resolved to output %s, input %v, max_turns %d, timeout %v; want %s, with contract and %s, 40, 30m",
 			s.Output, s.Input, s.MaxTurns, time.Duration(s.Timeout), schema.ContractScenarios, schema.SourceScenarioSteps)
+	}
+	plan := nodeByID(t, res.Flat, "plan")
+	if !slices.Contains(plan.Input, "write-scenarios") || plan.InputNames["write-scenarios"] != "feature-scenarios" ||
+		len(plan.Unbound) != 0 {
+		t.Errorf("plan-bound resolved to input %v, names %v, unbound %v; want write-scenarios as feature-scenarios",
+			plan.Input, plan.InputNames, plan.Unbound)
 	}
 	impl := nodeByID(t, res.Flat, "implement")
 	if !impl.Scenarios || !slices.Contains(impl.Input, schema.SourceScenarios) {
