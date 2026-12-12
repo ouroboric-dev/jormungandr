@@ -21,6 +21,13 @@ var twelveSteps = []string{
 	"spec-compliance", "simplicity", "quality",
 }
 
+// boundSteps are the steps of a graph with a binding contract (change 2026-12-12-binding-contract-and-scenarios):
+// they have no legacy copy, so the twelve legacy prompts' hash table does not hold them.
+var boundSteps = []string{"contract", "plan-bound"}
+
+// everyStep is every step of the library.
+var everyStep = slices.Concat(twelveSteps, boundSteps)
+
 func readFile(t *testing.T, name string) []byte {
 	t.Helper()
 	data, err := os.ReadFile(name)
@@ -49,12 +56,12 @@ func TestEveryPartParses(t *testing.T) {
 	for _, d := range dirs {
 		found = append(found, d.Name())
 	}
-	want := slices.Clone(twelveSteps)
+	want := slices.Clone(everyStep)
 	sort.Strings(want)
 	if !slices.Equal(found, want) {
 		t.Fatalf("steps = %v, want %v", found, want)
 	}
-	for _, name := range twelveSteps {
+	for _, name := range everyStep {
 		file := path.Join("steps", name, "step.yaml")
 		s, err := schema.ParseStep(file, readFile(t, file))
 		if err != nil {
@@ -267,7 +274,7 @@ func TestEveryTurnsParameterIsACountFromOneTo200(t *testing.T) {
 			t.Errorf("%s: turns = %+v", file, p)
 		}
 	}
-	for _, name := range twelveSteps {
+	for _, name := range everyStep {
 		file := path.Join("steps", name, "step.yaml")
 		s, err := schema.ParseStep(file, readFile(t, file))
 		if err != nil {
@@ -334,7 +341,7 @@ func TestEveryTimeoutParameterIsADuration(t *testing.T) {
 			t.Errorf("%s: timeout = %+v", file, p)
 		}
 	}
-	for _, name := range twelveSteps {
+	for _, name := range everyStep {
 		file := path.Join("steps", name, "step.yaml")
 		s, err := schema.ParseStep(file, readFile(t, file))
 		if err != nil {

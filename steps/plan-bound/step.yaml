@@ -1,0 +1,22 @@
+# A copy of steps/plan at Jormungandr commit 7d466ff2bbd296a336473962980facd15e54aa0b, for a graph with a binding
+# contract (backlog B-336, change 2026-12-12-binding-contract-and-scenarios). It differs from steps/plan only in its
+# name and its input contract, the node of the contract step; its prompt differs only in its marked sections. Plan
+# does not change, so software's fingerprint stays. bound_test.go fails when either file drifts from plan's.
+name: plan-bound
+version: 1.0.0
+role: planner
+prompt: prompt.md
+scratch: true
+input: [spec, design, decisions, ui-design, realm_rules, contract, rejection, refusal, date]
+output: ygg.plan/v1
+params:
+  turns:
+    kind: count
+    default: 40
+    min: 1
+    max: 200
+    sets: max_turns
+  timeout:
+    kind: duration
+    default: 30m
+    sets: timeout
