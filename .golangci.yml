@@ -1,0 +1,51 @@
+# The realm's lint config, loosened for code written before the realm existed.
+# From `version: "2"` to `generated: disable`, this is a byte copy of nidavellir-go's
+# devcontainer/checks/config/golangci.yml (main d5fd9c6, nidavellir-go 0.1.0). The rest turns off what failed on
+# jormungandr when the realm came (CG-T07): golangci-lint 2.14.0 found 86 findings on the realm's config alone
+# (with --uniq-by-line=false). Each exclusion is debt to remove (backlog B-407): fix its findings, then take it out.
+# A task must not add exclusions: the realm's static rung refuses a change to this file.
+version: "2"
+run:
+  # exclusion paths are relative to the folder the linter runs in, not the folder of this file
+  relative-path-mode: wd
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - errorlint
+    - gosec
+  exclusions:
+    # A "Code generated" header proves nothing, the agent can write one: no file is skipped for it.
+    generated: disable
+    # A rule that no longer matches a finding is reported, so the debt list stays true.
+    warn-unused: true
+    rules:
+      # errcheck, an error return value not checked: 41 findings in 5 files.
+      - linters: [errcheck]
+        path: "^(\
+          book_test|\
+          later_test|\
+          loop_test|\
+          review_test|\
+          ruling_test\
+          )[.]go$"
+      # errorlint, an error compared or asserted, not with errors.Is or As: 2 findings in 1 file.
+      - linters: [errorlint]
+        path: "^retry_test[.]go$"
+      # gosec G104, an error not handled: 41 findings in 5 files.
+      - linters: [gosec]
+        text: '^G104\b'
+        path: "^(\
+          book_test|\
+          later_test|\
+          loop_test|\
+          review_test|\
+          ruling_test\
+          )[.]go$"
+      # gosec G304, a file read from a path in a variable: 1 finding in 1 file.
+      - linters: [gosec]
+        text: '^G304\b'
+        path: "^parts_test[.]go$"
+      # unused, code nothing calls: 1 finding in 1 file.
+      - linters: [unused]
+        path: "^bound_test[.]go$"
