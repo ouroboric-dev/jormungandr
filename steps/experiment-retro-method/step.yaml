@@ -1,0 +1,18 @@
+name: experiment-retro-method
+version: 1.0.0
+role: retrospective
+prompt: prompt.md
+scratch: true
+input: [brief, project]
+output: ygg.experiment-retro/v1
+params:
+  turns:
+    kind: count
+    default: 40
+    min: 1
+    max: 200
+    sets: max_turns
+  timeout:
+    kind: duration
+    default: 30m
+    sets: timeout

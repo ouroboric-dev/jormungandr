@@ -3,7 +3,7 @@ module github.com/ouroboric-dev/jormungandr
 go 1.26.0
 
 require (
-	github.com/ouroboric-dev/gungnir v0.0.0-20261212213236-989aa7e12f36
+	github.com/ouroboric-dev/gungnir v0.0.0-20261217020245-0920516bbabe
 	go.yaml.in/yaml/v3 v3.0.5
 )
 

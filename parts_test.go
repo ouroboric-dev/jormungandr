@@ -29,7 +29,10 @@ var boundSteps = []string{"contract", "plan-bound", "scenarios"}
 // changeSteps are the planners of the change graph (CG-T12, CG-T13); they too have no legacy copy.
 var changeSteps = []string{"proposal", "change-spec", "change-plan"}
 
-var everyStep = slices.Concat(twelveSteps, boundSteps, changeSteps)
+// experimentSteps are the two retrospectives of a loop experiment (LX-T14); no legacy copy either.
+var experimentSteps = []string{"experiment-retro-factory", "experiment-retro-method"}
+
+var everyStep = slices.Concat(twelveSteps, boundSteps, changeSteps, experimentSteps)
 
 func readFile(t *testing.T, name string) []byte {
 	t.Helper()
