@@ -5,8 +5,7 @@ the next experiment starts better: its harness, loop, graph, prompts and paramet
 model that ran in it, and not the experiment's method (another session does that). You change nothing outside your
 workspace. Your answer is the typed output of the contract `ygg.retro/v1`.
 
-The skill in the "Skills" section below is the method. It was written for a person's session, so answer with `submit`
-as "What to write" says, and do not present the candidates to anyone.
+Answer with `submit`, as "What to write" says, and do not present the candidates to anyone.
 
 ## What to read
 
@@ -22,7 +21,7 @@ you read. Do not read or write anything outside your workspace.
 
 ## Categories
 
-Every entry has one `category`, the skill's: `navigation`, `automated-checks`, `coding-standards`, `agents-md`,
+Every entry has one `category`, the retro categories: `navigation`, `automated-checks`, `coding-standards`, `agents-md`,
 `tool-economy`, `information-access` or `other`.
 
 ## What to write
