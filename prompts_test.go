@@ -13,7 +13,7 @@ import (
 // twelve hashes: a change in either repo fails that repo's own CI until the other is changed on purpose.
 var promptHashes = []struct{ step, legacy, sha256 string }{
 	{"design", "design.md", "a38e7b6197460e46e92ac51bba71c377d95804bdd4f4c489a65149d15a1f6122"},
-	{"spec", "spec.md", "f9cc47a5af102afda32c6b94c638a2948c98e4bc7f3ffd134756833cf25b9e21"},
+	{"spec", "spec.md", "5cbcebd89d81e73994fc25a75c8031ad1c859c22eb8d7f238a3f2223f15ddd1b"},
 	{"conformance", "conformance.md", "e2bd0d7cf85313bb817580cdbdf04f158149e7b233377efff11128d323b917c4"},
 	{"plan", "plan.md", "1219adeb500e38629aa898297a070b02945c72ce19fcd82b8a67e39805878180"},
 	{"reuse-review", "reuse-review.md", "bc4c236cbc7866171918578b47621f6fc67c63315b9afe3735317b89f296667a"},
@@ -49,5 +49,26 @@ func TestThePlanPromptNamesTheAPIPathRule(t *testing.T) {
 		"forwards `/api/...` to the API unchanged."
 	if !strings.Contains(plan, want) {
 		t.Errorf("steps/plan/prompt.md lacks %q", want)
+	}
+}
+
+// TestTheSpecPromptAllowsAProductWithNoWebApp: the spec prompt offers the Go tool realm, allows an API alone and a tool
+// alone, and keeps the two leaves of a product with a web app (change 2026-12-17-go-only-accept, GA-T02). Voluspa's
+// legacy copy of the prompt holds the same bytes and the same test.
+func TestTheSpecPromptAllowsAProductWithNoWebApp(t *testing.T) {
+	spec := strings.Join(strings.Fields(string(readFile(t, path.Join("steps", "spec", "prompt.md")))), " ")
+	for _, want := range []string{
+		"`nidavellir-go` 0.1.0 (a Go command-line or desktop tool)",
+		"A product that has no screens has the API leaf alone",
+		"Never add a web app only to pass a check",
+		"A product with a web app has two leaves",
+		"`repos/web` and `repos/api`, and no other",
+	} {
+		if !strings.Contains(spec, want) {
+			t.Errorf("steps/spec/prompt.md lacks %q", want)
+		}
+	}
+	if strings.Contains(spec, "Every product has two leaves") {
+		t.Error("steps/spec/prompt.md still says every product has two leaves")
 	}
 }
