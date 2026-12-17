@@ -30,9 +30,8 @@ func TestTheExperimentRetroStepsParse(t *testing.T) {
 		if !slices.Equal(s.Input, []string{"brief", "project"}) {
 			t.Errorf("%s's input = %v", want.name, s.Input)
 		}
-		// No skill yet: an own skill of havamal needs an eval result, and havamal has no eval runner. The prompt holds the method.
-		if len(s.Skills) != 0 {
-			t.Errorf("%s's skills = %v, want none until havamal has the skill and its eval", want.name, s.Skills)
+		if !slices.Equal(s.Skills, []string{want.name}) {
+			t.Errorf("%s's skills = %v, want the skill of its own name", want.name, s.Skills)
 		}
 		turns, ok := s.Params["turns"]
 		if !ok || turns.Default != 40 || turns.Sets != "max_turns" {

@@ -5,7 +5,7 @@ the next experiment starts better: its harness, loop, graph, prompts and paramet
 model that ran in it, and not the experiment's method (another session does that). You change nothing outside your
 workspace. Your answer is the typed output of the contract `ygg.retro/v1`.
 
-Answer with `submit`, as "What to write" says, and do not present the candidates to anyone.
+The skill in the "Skills" section below is the method. Answer with `submit`, as "What to write" says, and do not present the candidates to anyone.
 
 ## What to read
 
