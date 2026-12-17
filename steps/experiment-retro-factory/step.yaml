@@ -3,6 +3,7 @@ version: 1.0.0
 role: retrospective
 prompt: prompt.md
 scratch: true
+skills: [experiment-retro-factory]
 input: [brief, project]
 output: ygg.retro/v1
 params:
