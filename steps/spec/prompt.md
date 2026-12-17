@@ -45,8 +45,10 @@ considerations**; **Testing approach**; **Decisions** (each a decision, a reason
 
 ### 2. The leaves
 
-The repositories the product is built in, in the `leaves` field. Every product has two leaves, each built and
-tested on its own. Here they are in YAML. The `leaves` field holds the same structure as a JSON object: an optional `runtime`, and a
+The repositories the product is built in, in the `leaves` field. A product with a web app has two leaves, an API
+and a web app, each built and tested on its own. A product that has no screens has the API leaf alone, or, when the
+brief asks for a command-line or desktop tool, a tool leaf. Never add a web app only to pass a check. Here is a
+product with a web app, in YAML. The `leaves` field holds the same structure as a JSON object: an optional `runtime`, and a
 `leaves` key that maps each path to its leaf.
 
 ```yaml
@@ -64,18 +66,22 @@ leaves:
 ```
 
 - The realms you may use, and their versions: `helheim-go` 0.1.0 (a Go HTTP API with Postgres and
-  object storage) and `midgard-react` 0.1.0 (a React web app). Use only these, at these versions.
+  object storage), `midgard-react` 0.1.0 (a React web app) and `nidavellir-go` 0.1.0 (a Go command-line or
+  desktop tool). Use only these, at these versions.
 - The `runtime` line pins the realm the product runs on: `niflheim-local` 0.1.0 (the only runtime realm).
   Write it as shown.
 - `consumes` lists the leaves whose API or contract this leaf calls.
 - A path is `repos/<name>`. A description is one line. When the product has a web app and an API, name them
-  `repos/web` and `repos/api`: the acceptance run looks there.
-- The leaves are `repos/web` and `repos/api`, and no other.
+  `repos/web` and `repos/api`: the acceptance run looks there. An API with no web app is `repos/api` alone, and a
+  tool is `repos/<name>`.
+- The leaves of a product with a web app are `repos/web` and `repos/api`, and no other.
 
 In *Architecture and components*, say how the product runs, so the plan can build to it. Your input `realm_rules`
 gives most of it: what each leaf serves and forwards, the variables the API reads, the store's bucket and region,
 and the way a photo's bytes go. Design by those rules. These facts are in no realm's rules:
 
+- A product with only tool leaves has no `runtime` line, no Postgres, no store and no `start.sh`; the lines below
+  that name them do not apply to it.
 - The product runs on one machine, with Postgres and an S3 store that the factory's `start.sh` starts. No task
   writes `start.sh`.
 - The API never serves the web app.
