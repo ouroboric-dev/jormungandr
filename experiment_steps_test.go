@@ -50,6 +50,11 @@ func TestTheExperimentRetroPromptsSayWhatTheyRead(t *testing.T) {
 		"experiment-retro-factory": {
 			"`ygg.retro/v1`", "blind", "`brief`", "`project`", "the variant that would test it", "`screening:`",
 			"not the experiment's method",
+			// The layout of the blind copy, as experiment-retro-copy.py writes it (B-481).
+			"`readme.md`", "`cells/<label>-<n>.json`", "`harness_causes`", "`cells/<label>-<n>/ledger.jsonl`",
+			"`cells/<label>-<n>/transcripts/`", "`experiment.yaml`", "`weights.yaml`", "`run.log`", "`diagnostics.json`",
+			// A ledger is a cell's own, so a `ledger:SEQ` alone does not say which: the entry names the cell.
+			"names the cell",
 		},
 		"experiment-retro-method": {
 			"`ygg.experiment-retro/v1`", "blind labels", "never changed", "cites one diagnostic", "`available: false`",
