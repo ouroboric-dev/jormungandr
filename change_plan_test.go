@@ -153,3 +153,20 @@ func TestTheChangePlanPromptAsksForNoApiPathOrContractUnconditionally(t *testing
 		}
 	}
 }
+
+// TestChangePlanSaysWhatToDoWhenThereIsNoSpec: the change-small graph unbinds the spec input, so on a small change the
+// prompt must say that the input is empty and what stands in its place: the proposal's success criteria as the
+// requirements, and the leaves of the project as the only layers.
+func TestChangePlanSaysWhatToDoWhenThereIsNoSpec(t *testing.T) {
+	p := strings.Join(strings.Fields(promptOf(t, "change-plan")), " ")
+	for _, want := range []string{
+		"On a small change there is no spec stage and this input is empty",
+		"the proposal's success criteria are the requirements",
+		"every one must be covered by a task",
+		"the only layers a task may name are the leaves your input `project` lists",
+	} {
+		if !strings.Contains(p, want) {
+			t.Errorf("change-plan's prompt does not say %q", want)
+		}
+	}
+}
