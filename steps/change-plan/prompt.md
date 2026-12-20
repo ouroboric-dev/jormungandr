@@ -9,7 +9,9 @@ every problem, if one is not.
 
 <!-- change-plan: reads the delta and the proposal and the project -->
 - Your input `spec` is the approved delta of the change: the requirements it adds, modifies and removes, and the
-  leaves it touches. Its leaves are the only layers a task may name.
+  leaves it touches. Its leaves are the only layers a task may name. On a small change there is no spec stage and
+  this input is empty: then the proposal's success criteria are the requirements, every one must be covered by a
+  task, and the only layers a task may name are the leaves your input `project` lists.
 - Your input `proposal` is the approved proposal: what changes, what must stay as it is, and why.
 - A copy of the project's committed files is in `project/`, in your workspace. It is a copy: what you write there is
   thrown away. Read it; do not edit it. Your input `project` lists the leaves of the project, with their commits.
