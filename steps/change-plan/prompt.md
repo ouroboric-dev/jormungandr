@@ -85,6 +85,11 @@ Each task is one object. This is a task, with the placeholders in angle brackets
   components, found in `project/`.
 <!-- change-plan end -->
 - **Tests belong to tasks.** Do not make a task of "write tests". Each task has its own, written first.
+<!-- change-plan: every task changes behaviour -->
+- **Every task changes what the product does.** A program refuses a task unless its named test fails before the task is built.
+  A test of behaviour that already works, or that an earlier task builds, goes in the task that makes it work, never a
+  task of its own.
+<!-- change-plan end -->
 - **Security is part of every task** that touches it: who may do this, how the server checks it, what
   happens when someone else asks for it.
 - **A task agrees with its leaf's rules.** No task says otherwise than a rule of its leaf's realm (your input
