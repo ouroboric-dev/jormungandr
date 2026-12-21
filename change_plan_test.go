@@ -18,6 +18,7 @@ var changePlanSections = []section{
 	{"a task names the files and functions it changes", "54301de2cda0a7d1d156468252b8f03ebd11a2482dfb5e5b61769473f7db71e8"},
 	{"the contract and the api paths only where the realm asks", "5e97d3a9ff94307fbb6208ec93c77473ea65f329272626f466cadf1b5abd18eb"},
 	{"no user interface design", "69b023b5387297f767e9b754e9b3387eaf578636873cfef35b44b17a1ddfb6a6"},
+	{"every task changes behaviour", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
 	{"the start script and the web app only where the realm asks", "b741125a0c5823a755372933ecaf47d81d9dedf97dce19fd22ee6eced1007308"},
 }
 
