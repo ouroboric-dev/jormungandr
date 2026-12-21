@@ -16,6 +16,7 @@ import (
 type Phase string
 
 const (
+	PhaseChecks    Phase = "checks"    // the early run of the checks, before any session (Config.ChecksFirst)
 	PhaseImplement Phase = "implement" // the attempt's implementer session has not finished
 	PhaseLadder    Phase = "ladder"    // the implementer finished: the checks and reviewers judge its work
 )
@@ -23,9 +24,12 @@ const (
 // Config is what a loop is made of (spec §4.2): a bound on its attempts, and the ladder of checks and
 // reviewers that judge each one, in order, fast to slow (spec §9.5).
 type Config struct {
-	Attempts  int      // the implementer attempts before the loop escalates; 3 by default in a graph; see State.Extra
-	Checks    []string // check names, in order
-	Reviewers []string // reviewer ids, in order; all of them look at an attempt in which every check passed, side by side when the steps let them (SideBySide), their reports taken in this order
+	Attempts int      // the implementer attempts before the loop escalates; 3 by default in a graph; see State.Extra
+	Checks   []string // check names, in order
+	// ChecksFirst runs the checks before the first implementer session: work that already passes them starts no session
+	// (scoped checks design 5.3).
+	ChecksFirst bool
+	Reviewers   []string // reviewer ids, in order; all of them look at an attempt in which every check passed, side by side when the steps let them (SideBySide), their reports taken in this order
 }
 
 // State is everything a loop must remember to go on after it stops for a budget cap, a quota or a
@@ -58,7 +62,11 @@ type State struct {
 
 // NewState starts a loop at attempt 1.
 func NewState(cfg Config) *State {
-	return &State{Attempt: 1, Limit: cfg.Attempts, Phase: PhaseImplement}
+	phase := PhaseImplement
+	if cfg.ChecksFirst && len(cfg.Checks) > 0 {
+		phase = PhaseChecks
+	}
+	return &State{Attempt: 1, Limit: cfg.Attempts, Phase: phase}
 }
 
 // Extend gives an escalated loop another full set of attempts, after an operator sent the work back
@@ -191,6 +199,14 @@ func Run(ctx context.Context, cfg Config, st *State, steps Steps) (Outcome, erro
 		if err := ctx.Err(); err != nil {
 			return Outcome{}, err
 		}
+		if st.Phase == PhaseChecks {
+			out, done, err := ladder(ctx, cfg, st, steps, true)
+			if err != nil || done {
+				return out, err
+			}
+			// The work failed a check: the first session starts, told of the findings. The next boundary saves.
+			st.Phase = PhaseImplement
+		}
 		if st.Phase == PhaseImplement {
 			if st.Attempt > st.Limit {
 				if ids := disputedBlocking(st); len(ids) > 0 {
@@ -226,7 +242,7 @@ func Run(ctx context.Context, cfg Config, st *State, steps Steps) (Outcome, erro
 				return stopped(st, err)
 			}
 		}
-		out, done, err := ladder(ctx, cfg, st, steps)
+		out, done, err := ladder(ctx, cfg, st, steps, false)
 		if err != nil || done {
 			return out, err
 		}
@@ -235,8 +251,9 @@ func Run(ctx context.Context, cfg Config, st *State, steps Steps) (Outcome, erro
 }
 
 // ladder judges the attempt's work. done is true when the loop ends here: it passed, escalated or
-// must stop. Otherwise the work failed the ladder, and the next attempt starts.
-func ladder(ctx context.Context, cfg Config, st *State, steps Steps) (out Outcome, done bool, err error) {
+// must stop. Otherwise the work failed the ladder, and the next attempt starts. early is the run of the checks before
+// the first session: the disputes and the reviewers have nothing to judge yet, so only the checks run.
+func ladder(ctx context.Context, cfg Config, st *State, steps Steps, early bool) (out Outcome, done bool, err error) {
 	var passed []string
 	ran := map[string]CheckOutcome{} // this attempt's outcomes, by check: the disputes are settled on them
 	clear := true
@@ -273,10 +290,12 @@ func ladder(ctx context.Context, cfg Config, st *State, steps Steps) (out Outcom
 			break // the ladder stops at the first rung that fails: the slower ones wait
 		}
 	}
-	if out, stop, err := settleDisputes(cfg, st, steps, ran); err != nil || stop {
-		return out, true, err
+	if !early {
+		if out, stop, err := settleDisputes(cfg, st, steps, ran); err != nil || stop {
+			return out, true, err
+		}
 	}
-	if clear {
+	if clear && !early {
 		if out, stop, err := round(ctx, cfg, st, steps, passed); err != nil || stop {
 			return out, true, err
 		}
@@ -288,7 +307,7 @@ func ladder(ctx context.Context, cfg Config, st *State, steps Steps) (out Outcom
 		}
 		return Outcome{Kind: Passed, Attempts: st.Attempt}, true, nil
 	}
-	if clear && st.Attempt == st.Limit && st.FirstLook == st.Attempt && st.Extra == 0 {
+	if clear && !early && st.Attempt == st.Limit && st.FirstLook == st.Attempt && st.Extra == 0 {
 		// The reviewers' first look came on the last attempt, because every attempt before it failed a check or was
 		// lost, and a blocking finding is open. The implementer has not had an attempt to answer a reviewer: the loop
 		// gets one more, once (spec §4.2, §7.3). The next boundary saves it.
