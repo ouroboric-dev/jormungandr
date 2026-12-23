@@ -3,7 +3,7 @@ version: 1.0.0
 role: designer
 prompt: prompt.md
 scratch: true
-input: [design_input, ui-outline, ui-recipes, earlier_ui, rejection, date]
+input: [design_input, ui-outline, ui-recipes, earlier_ui, rejection, date, resources]
 output: ygg.ui-screen/v1
 max_tokens: 300000
 params:

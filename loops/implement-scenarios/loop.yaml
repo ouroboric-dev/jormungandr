@@ -8,7 +8,7 @@ name: implement-scenarios
 version: 1.0.0
 implementer: leaf
 role: implementer
-input: [task, ui-design, api_contract, scenarios, open_findings, check_results, rejection, refusal]
+input: [task, ui-design, api_contract, scenarios, open_findings, check_results, rejection, refusal, resources]
 output: ygg.implement/v1
 scenarios: true
 params:

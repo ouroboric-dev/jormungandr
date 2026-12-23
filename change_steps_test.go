@@ -16,9 +16,9 @@ var changeStepShapes = []struct {
 	input  []string
 	output schema.Contract
 }{
-	{"proposal", []string{"brief", "project", "decisions", "rejection", "date"}, schema.ContractProposal},
-	{"change-spec", []string{"proposal", "project", "realm_rules", "decisions", "rejection", "refusal", "date"}, schema.ContractDelta},
-	{"change-plan", []string{"spec", "proposal", "project", "decisions", "realm_rules", "rejection", "refusal", "date"}, schema.ContractPlan},
+	{"proposal", []string{"brief", "project", "decisions", "rejection", "date", "resources"}, schema.ContractProposal},
+	{"change-spec", []string{"proposal", "project", "realm_rules", "decisions", "rejection", "refusal", "date", "resources"}, schema.ContractDelta},
+	{"change-plan", []string{"spec", "proposal", "project", "decisions", "realm_rules", "rejection", "refusal", "date", "resources"}, schema.ContractPlan},
 }
 
 func TestTheChangeStepsParse(t *testing.T) {

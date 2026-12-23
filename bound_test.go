@@ -43,7 +43,7 @@ func TestTheContractStepsManifestParses(t *testing.T) {
 	if s.Output != string(schema.ContractAPI) {
 		t.Errorf("contract's output = %q, want %q", s.Output, schema.ContractAPI)
 	}
-	want := []string{"spec", "design", "decisions", "realm_rules", "rejection", "refusal", "date"}
+	want := []string{"spec", "design", "decisions", "realm_rules", "rejection", "refusal", "date", "resources"}
 	if !slices.Equal(s.Input, want) {
 		t.Errorf("contract's input = %v, want %v", s.Input, want)
 	}
@@ -73,6 +73,11 @@ func TestEachBoundStepsPromptNamesItsInputs(t *testing.T) {
 	for _, name := range boundSteps {
 		prompt := promptOf(t, name)
 		for _, in := range parseStepFile(t, name).Input {
+			// The section Odin writes names the resource files, and a run without resource files has no such
+			// section, so no prompt names `resources`.
+			if in == "resources" {
+				continue
+			}
 			if !strings.Contains(prompt, "input `"+in+"`") {
 				t.Errorf("steps/%s/prompt.md does not name its input `%s`", name, in)
 			}
@@ -526,7 +531,7 @@ func TestPlanBoundsManifestIsACopyOfPlans(t *testing.T) {
 	}
 	for _, c := range []struct{ name, old, new string }{
 		{"a changed version", "version: 1.0.0", "version: 1.1.0"},
-		{"one more input", ", date]", ", date, brief]"},
+		{"one more input", ", date, resources]", ", date, resources, brief]"},
 		{"no feature-scenarios", ", feature-scenarios, ", ", "},
 		{"feature-scenarios renamed scenarios", ", feature-scenarios, ", ", scenarios, "},
 	} {

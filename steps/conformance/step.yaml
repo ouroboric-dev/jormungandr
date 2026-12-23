@@ -3,7 +3,7 @@ version: 1.0.0
 role: reviewer
 prompt: prompt.md
 scratch: true
-input: [spec, design, decisions]
+input: [spec, design, decisions, resources]
 output: ygg.conformance/v1
 params:
   turns:

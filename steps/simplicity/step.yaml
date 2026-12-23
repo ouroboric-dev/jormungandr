@@ -2,7 +2,7 @@ name: simplicity
 version: 1.0.0
 role: reviewer
 prompt: prompt.md
-input: [task, change, open_findings, check_results, rejection]
+input: [task, change, open_findings, check_results, rejection, resources]
 output: ygg.review/v1
 skills: [ponytail-review]
 params:

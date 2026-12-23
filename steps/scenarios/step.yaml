@@ -3,7 +3,7 @@ version: 1.0.0
 role: planner
 prompt: prompt.md
 scratch: true
-input: [spec, contract, scenario_steps, design, ui-design, decisions, rejection, refusal, date]
+input: [spec, contract, scenario_steps, design, ui-design, decisions, rejection, refusal, date, resources]
 output: ygg.scenarios/v1
 params:
   turns:

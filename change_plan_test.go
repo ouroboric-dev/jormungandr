@@ -92,8 +92,8 @@ func TestChangePlansManifestIsACopyOfPlans(t *testing.T) {
 // changePlanManifestAsPlan undoes change-plan's two changes to plan's manifest: its name and its input.
 func changePlanManifestAsPlan(body string) string {
 	body = strings.Replace(body, "name: change-plan\n", "name: plan\n", 1)
-	return strings.Replace(body, "input: [spec, proposal, project, decisions, realm_rules, rejection, refusal, date]",
-		"input: [spec, design, decisions, ui-design, realm_rules, rejection, refusal, date]", 1)
+	return strings.Replace(body, "input: [spec, proposal, project, decisions, realm_rules, rejection, refusal, date, resources]",
+		"input: [spec, design, decisions, ui-design, realm_rules, rejection, refusal, date, resources]", 1)
 }
 
 // TestTheChangePlanPromptAsksForFilesAndFunctions: each task's text names the files and functions it changes; the

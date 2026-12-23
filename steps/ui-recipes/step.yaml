@@ -4,7 +4,7 @@ role: planner
 prompt: prompt.md
 scratch: true
 when: ui-realm
-input: [spec, design_input, earlier_ui, ui-outline, rejection]
+input: [spec, design_input, earlier_ui, ui-outline, rejection, resources]
 output: ygg.ui-recipes/v1
 max_tokens: 200000
 params:
