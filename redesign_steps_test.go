@@ -1,0 +1,75 @@
+package jormungandr
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/ouroboric-dev/gungnir/schema"
+)
+
+// The steps of the redesign graph (change 2026-12-23-redesign-steps): redesign-spec turns an approved proposal and a
+// copy of the project into a full spec of the product as it will be.
+
+var redesignStepShapes = []struct {
+	name   string
+	role   string
+	input  []string
+	output schema.Contract
+}{
+	{"redesign-spec", "planner", []string{"proposal", "project", "realm_rules", "decisions", "rejection", "refusal", "date", "resources"}, schema.ContractSpec},
+}
+
+func TestTheRedesignStepsParse(t *testing.T) {
+	for _, want := range redesignStepShapes {
+		s := parseStepFile(t, want.name)
+		if s.Name != want.name || s.Version != "1.0.0" || s.Role != want.role || !s.Scratch || s.Prompt != "prompt.md" {
+			t.Errorf("%s = %+v", want.name, s)
+		}
+		if s.Output != string(want.output) {
+			t.Errorf("%s's output = %q, want %q", want.name, s.Output, want.output)
+		}
+		if !slices.Equal(s.Input, want.input) {
+			t.Errorf("%s's input = %v, want %v", want.name, s.Input, want.input)
+		}
+	}
+}
+
+var redesignDefaults = []struct {
+	name    string
+	turns   int
+	timeout string
+}{
+	{"redesign-spec", 80, "60m"},
+}
+
+func TestTheRedesignStepsDeclareTheirTurnsAndTimeout(t *testing.T) {
+	for _, want := range redesignDefaults {
+		s := parseStepFile(t, want.name)
+		turns, ok := s.Params["turns"]
+		if !ok || turns.Kind != schema.ParamCount || turns.Default != want.turns || turns.Min == nil || *turns.Min != 1 || turns.Max == nil || *turns.Max != 200 || turns.Sets != "max_turns" {
+			t.Errorf("%s's turns = %+v", want.name, turns)
+		}
+		timeout, ok := s.Params["timeout"]
+		if !ok || timeout.Kind != schema.ParamDuration || timeout.Default != want.timeout || timeout.Sets != "timeout" {
+			t.Errorf("%s's timeout = %+v", want.name, timeout)
+		}
+	}
+}
+
+func TestTheRedesignSpecPromptSaysWhatItReads(t *testing.T) {
+	p := strings.Join(strings.Fields(promptOf(t, "redesign-spec")), " ")
+	for _, w := range []string{
+		"`project/`", "It is a copy", "what you write there is thrown away", "`ygg.spec/v1`", "every screen",
+		"redesigned", "removed", "unchanged", "`umbrella.yaml`", "path", "realm", "version", "`AGENTS.md`", "differs",
+	} {
+		if !strings.Contains(p, w) {
+			t.Errorf("steps/redesign-spec/prompt.md lacks %q", w)
+		}
+	}
+	for _, w := range []string{"inputs/project", "ui-design"} {
+		if strings.Contains(p, w) {
+			t.Errorf("steps/redesign-spec/prompt.md says %q", w)
+		}
+	}
+}
