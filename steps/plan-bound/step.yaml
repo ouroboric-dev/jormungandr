@@ -4,6 +4,8 @@
 # step's node, which a graph binds (bind: { feature-scenarios: <node> }, or null in a graph with no scenarios). It is
 # not named scenarios, the loop's built-in source. Its prompt differs only in its marked sections. Plan does not
 # change, so software's fingerprint stays. bound_test.go fails when either file drifts from plan's.
+# Its input line passes 120 characters, and stays one line so that it can be compared with plan's line for line.
+# yamllint disable rule:line-length
 name: plan-bound
 version: 1.0.0
 role: planner
