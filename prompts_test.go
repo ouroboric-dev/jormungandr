@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"path"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -13,7 +14,7 @@ import (
 // twelve hashes: a change in either repo fails that repo's own CI until the other is changed on purpose.
 var promptHashes = []struct{ step, legacy, sha256 string }{
 	{"design", "design.md", "a38e7b6197460e46e92ac51bba71c377d95804bdd4f4c489a65149d15a1f6122"},
-	{"spec", "spec.md", "5cbcebd89d81e73994fc25a75c8031ad1c859c22eb8d7f238a3f2223f15ddd1b"},
+	{"spec", "spec.md", "f575ebadefa17999a79db4b9bd57234592dd6a3592ad4af46e0c8791ba45ec16"},
 	{"conformance", "conformance.md", "e2bd0d7cf85313bb817580cdbdf04f158149e7b233377efff11128d323b917c4"},
 	{"plan", "plan.md", "1219adeb500e38629aa898297a070b02945c72ce19fcd82b8a67e39805878180"},
 	{"reuse-review", "reuse-review.md", "bc4c236cbc7866171918578b47621f6fc67c63315b9afe3735317b89f296667a"},
@@ -58,7 +59,7 @@ func TestThePlanPromptNamesTheAPIPathRule(t *testing.T) {
 func TestTheSpecPromptAllowsAProductWithNoWebApp(t *testing.T) {
 	spec := strings.Join(strings.Fields(string(readFile(t, path.Join("steps", "spec", "prompt.md")))), " ")
 	for _, want := range []string{
-		"`nidavellir-go` 0.1.0 (a Go command-line or desktop tool)",
+		"`nidavellir-go` (a Go command-line or desktop tool)",
 		"A product that has no screens has the API leaf alone",
 		"Never add a web app only to pass a check",
 		"A product with a web app has two leaves",
@@ -70,5 +71,47 @@ func TestTheSpecPromptAllowsAProductWithNoWebApp(t *testing.T) {
 	}
 	if strings.Contains(spec, "Every product has two leaves") {
 		t.Error("steps/spec/prompt.md still says every product has two leaves")
+	}
+}
+
+var (
+	realmVersionAfterName = regexp.MustCompile("(helheim-go|midgard-react|nidavellir-go|niflheim-local)[`\\s:]*v?[0-9]+(\\.[0-9]+)+")
+	realmVersionValue     = regexp.MustCompile(`"?realm_version"?\s*:\s*"?v?[0-9]`)
+)
+
+// pinnedRealmVersion returns the text of the first realm version written into a prompt, or "" when it holds none.
+func pinnedRealmVersion(text string) string {
+	if m := realmVersionAfterName.FindString(text); m != "" {
+		return m
+	}
+	return realmVersionValue.FindString(text)
+}
+
+// TestTheSpecPromptHoldsNoRealmVersion: the spec prompt names no realm version; the model takes each from realm_rules.
+func TestTheSpecPromptHoldsNoRealmVersion(t *testing.T) {
+	for _, c := range []struct {
+		name, text string
+		pinned     bool
+	}{
+		{"yaml value", "realm_version: 0.1.0", true},
+		{"json value", `"realm_version": "0.1.0"`, true},
+		{"v value", "realm_version: v0.2.0", true},
+		{"name then version", "`helheim-go` 0.1.0 (a Go API)", true},
+		{"name, line break, version", "midgard-react\n  0.1.0", true},
+		{"name, colon, v version", "nidavellir-go: v0.2.0", true},
+		{"plain name", "`niflheim-local` (the only runtime realm)", false},
+		{"placeholder", "realm_version: <version from realm_rules>", false},
+		{"other version", "Postgres 18", false},
+		{"version key", "version: 0.1.0", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := pinnedRealmVersion(c.text) != ""; got != c.pinned {
+				t.Errorf("pinnedRealmVersion(%q) matched = %v, want %v", c.text, got, c.pinned)
+			}
+		})
+	}
+	spec := string(readFile(t, path.Join("steps", "spec", "prompt.md")))
+	if m := pinnedRealmVersion(spec); m != "" {
+		t.Errorf("steps/spec/prompt.md pins a realm version: %q", m)
 	}
 }

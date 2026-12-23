@@ -52,24 +52,27 @@ product with a web app, in YAML. The `leaves` field holds the same structure as 
 `leaves` key that maps each path to its leaf.
 
 ```yaml
-runtime: {realm: niflheim-local, realm_version: 0.1.0}
+runtime: {realm: niflheim-local, realm_version: <version from realm_rules>}
 leaves:
   repos/api:
     realm: helheim-go
-    realm_version: 0.1.0
+    realm_version: <version from realm_rules>
     description: The product's API.
   repos/web:
     realm: midgard-react
-    realm_version: 0.1.0
+    realm_version: <version from realm_rules>
     description: The product's web app.
     consumes: [repos/api]
 ```
 
-- The realms you may use, and their versions: `helheim-go` 0.1.0 (a Go HTTP API with Postgres and
-  object storage), `midgard-react` 0.1.0 (a React web app) and `nidavellir-go` 0.1.0 (a Go command-line or
-  desktop tool). Use only these, at these versions.
-- The `runtime` line pins the realm the product runs on: `niflheim-local` 0.1.0 (the only runtime realm).
-  Write it as shown.
+- The realms you may use: `helheim-go` (a Go HTTP API with Postgres and object storage), `midgard-react` (a React
+  web app) and `nidavellir-go` (a Go command-line or desktop tool). Use only these.
+- Take each realm's version from its heading in your input `realm_rules`, `### Realm <name> <version>`, and write
+  it as `realm_version`. Write no other version.
+- The `runtime` line pins the realm the product runs on: `niflheim-local` (the only runtime realm). Take its name
+  and version from the heading of the runtime realm in `realm_rules`, the realm whose one line says it is the
+  runtime realm the product runs on. When `realm_rules` names no runtime realm, write no `runtime` line. When it
+  names several, choose the one that fits the design and write the choice as a Decision.
 - `consumes` lists the leaves whose API or contract this leaf calls.
 - A path is `repos/<name>`. A description is one line. When the product has a web app and an API, name them
   `repos/web` and `repos/api`: the acceptance run looks there. An API with no web app is `repos/api` alone, and a
