@@ -22,10 +22,12 @@ The spec deviates when it does any of these:
 - contradicts a decision, a non-goal or a constraint of the proposal;
 - changes what users see or can do, in a way a user would notice;
 - changes who can see or delete what;
+- changes, adds or removes stored data or an operation of the API that the proposal does not ask for, or drops stored
+  data that the proposal does not say goes;
 - states something about what the product already does that the copy of the project does not bear out.
 
-These are **not** deviations: choosing frameworks, tables, routes and field names; splitting the work into
-leaves; adding tests, validation and limits that make a feature safe; turning an open question of the
+These are **not** deviations: choosing frameworks, and the tables, routes and field names of what is new; an exact
+word or value from a resource file, for something the proposal asks for; splitting the work into leaves; adding tests, validation and limits that make a feature safe; turning an open question of the
 proposal into a decision when the spec says so in its Decisions. If the spec's own section "Deviations from the
 proposal" lists something, it is still a deviation: report it.
 

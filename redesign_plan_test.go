@@ -8,7 +8,7 @@ import (
 )
 
 // The step redesign-plan (change 2026-12-23-redesign-steps): a copy of plan that plans changes to the existing code
-// from the spec, the proposal, a copy of the project and the UI design. It differs from plan in three marked sections,
+// from the spec, the proposal, a copy of the project and the UI design. It differs from plan in four marked sections,
 // and the drift test here is change-plan's, by the same helpers.
 
 // redesignPlanSections are the sections of steps/redesign-plan/prompt.md that differ from steps/plan/prompt.md, in
@@ -16,6 +16,7 @@ import (
 var redesignPlanSections = []section{
 	{"reads the spec the proposal and the project", "610e1920d7eb6cb460113ec19abb4c0fa0941d97a8607142e351e87fbbc48ff1"},
 	{"a task names the files and functions it changes", "54301de2cda0a7d1d156468252b8f03ebd11a2482dfb5e5b61769473f7db71e8"},
+	{"changes of the api add then move then remove", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
 	{"the shell first and old tests with their screen", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
 }
 
@@ -113,5 +114,19 @@ func TestTheRedesignPlanPromptReadsTheProjectAndTheUIDesign(t *testing.T) {
 	}
 	if s := parseStepFile(t, "redesign-plan"); s.Output != "ygg.plan/v1" {
 		t.Errorf("redesign-plan's output = %q", s.Output)
+	}
+}
+
+// TestTheRedesignPlanPromptOrdersAPIChangesSoEveryPointerMoveIsAccepted: a pointer move of the API refuses one that
+// removes or changes what the web app's copy of the contract has (change 2026-12-23-redesign-data-and-api).
+func TestTheRedesignPlanPromptOrdersAPIChangesSoEveryPointerMoveIsAccepted(t *testing.T) {
+	p := strings.Join(strings.Fields(promptOf(t, "redesign-plan")), " ")
+	for _, w := range []string{
+		"**Add, move, remove.**", "refuses an API that removes or changes", "end-to-end tests", "new operation beside the old one",
+		"new migration file", "takes it out of the web app's copy of the contract", "depends on",
+	} {
+		if !strings.Contains(p, w) {
+			t.Errorf("steps/redesign-plan/prompt.md does not say %q", w)
+		}
 	}
 }

@@ -105,3 +105,29 @@ func TestTheRedesignSpecPromptTakesAStandaloneProduct(t *testing.T) {
 		}
 	}
 }
+
+// A redesign changes data and the API where the approved proposal asks (change 2026-12-23-redesign-data-and-api).
+func TestTheRedesignSpecPromptChangesDataAndTheAPIWhereTheProposalAsks(t *testing.T) {
+	p := strings.Join(strings.Fields(promptOf(t, "redesign-spec")), " ")
+	for _, w := range []string{
+		"where the proposal asks", "before and after", "new migration file", "never edit", "added, changed or removed",
+		"a new operation beside the old one", "only when the proposal says so", "needs no login", "resource file",
+		"adds no behaviour",
+	} {
+		if !strings.Contains(p, w) {
+			t.Errorf("steps/redesign-spec/prompt.md lacks %q", w)
+		}
+	}
+}
+
+func TestTheRedesignConformancePromptReportsAnUnaskedDataOrAPIChange(t *testing.T) {
+	p := strings.Join(strings.Fields(promptOf(t, "redesign-conformance")), " ")
+	for _, w := range []string{
+		"stored data or an operation of the API that the proposal does not ask for", "does not say goes",
+		"an exact word or value from a resource file", "what is new",
+	} {
+		if !strings.Contains(p, w) {
+			t.Errorf("steps/redesign-conformance/prompt.md lacks %q", w)
+		}
+	}
+}
