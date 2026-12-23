@@ -19,6 +19,7 @@ var redesignStepShapes = []struct {
 }{
 	{"redesign-spec", "planner", []string{"proposal", "project", "realm_rules", "decisions", "rejection", "refusal", "date", "resources"}, schema.ContractSpec},
 	{"redesign-conformance", "reviewer", []string{"spec", "proposal", "project", "decisions", "resources"}, schema.ContractConformance},
+	{"redesign-plan", "planner", []string{"spec", "proposal", "project", "decisions", "ui-design", "realm_rules", "rejection", "refusal", "date", "resources"}, schema.ContractPlan},
 }
 
 func TestTheRedesignStepsParse(t *testing.T) {
@@ -43,6 +44,7 @@ var redesignDefaults = []struct {
 }{
 	{"redesign-spec", 80, "60m"},
 	{"redesign-conformance", 30, "30m"},
+	{"redesign-plan", 60, "45m"},
 }
 
 func TestTheRedesignStepsDeclareTheirTurnsAndTimeout(t *testing.T) {
