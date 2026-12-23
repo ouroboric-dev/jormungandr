@@ -45,7 +45,9 @@ The slug is one to four words, lower case, joined by dashes. The spec holds thes
 
 The leaves file names each existing leaf at its own path, realm and realm version, as the project's `umbrella.yaml`
 records them. Read `umbrella.yaml` in `project/`. Rename no leaf, move no leaf, and add none. Each leaf keeps its
-`path`, its `realm` and its `version` as `umbrella.yaml` has them.
+`path`, its `realm` and its `version` as `umbrella.yaml` has them. Keep each leaf's `consumes` as
+`umbrella.yaml` has it too: the same entries in the same order, and none where it has none. A later step refuses a
+leaves file that rewires a leaf the project has.
 
 ## Rules
 

@@ -65,7 +65,7 @@ func TestTheRedesignSpecPromptSaysWhatItReads(t *testing.T) {
 	p := strings.Join(strings.Fields(promptOf(t, "redesign-spec")), " ")
 	for _, w := range []string{
 		"`project/`", "It is a copy", "what you write there is thrown away", "`ygg.spec/v1`", "every screen",
-		"redesigned", "removed", "unchanged", "`umbrella.yaml`", "path", "realm", "version", "`AGENTS.md`", "differs",
+		"redesigned", "removed", "unchanged", "`umbrella.yaml`", "path", "realm", "version", "`consumes`", "the same order", "`AGENTS.md`", "differs",
 	} {
 		if !strings.Contains(p, w) {
 			t.Errorf("steps/redesign-spec/prompt.md lacks %q", w)
