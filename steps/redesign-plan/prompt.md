@@ -80,6 +80,18 @@ Each task is one object. This is a task, with the placeholders in angle brackets
   its contract text gives: a task whose words and contract text disagree cannot be built.
 - **The contract first.** A task that adds or changes a route comes before the task in another leaf that
   uses it, and the consumer depends on it.
+<!-- redesign-plan: changes of the api add then move then remove -->
+- **Add, move, remove.** When the spec changes or removes an operation that the web app calls today, order the work in
+  three stages. Each API task's pointer move is checked: it refuses an API that removes or changes anything the web
+  app's copy of the contract still has, and it runs the web app's end-to-end tests, as they then are, against the new
+  API.
+  1. Add: API tasks add operations, fields and tables. What the web app calls today stays and behaves as before. A
+     change of shape or behaviour is a new operation beside the old one. A change of stored data is a new migration
+     file, with which the old operations still work.
+  2. Move: web tasks move to the new operations, screen by screen. The task that stops the last call of an old
+     operation also takes it out of the web app's copy of the contract.
+  3. Remove: API tasks remove the old operations and data. Each depends on the web tasks that stopped using them.
+<!-- redesign-plan end -->
 - **A thin working slice first.** The first tasks end with something a person can run, even if small. Later
   tasks add to it.
 <!-- redesign-plan: the shell first and old tests with their screen -->

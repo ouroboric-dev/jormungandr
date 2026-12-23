@@ -31,9 +31,9 @@ The slug is one to four words, lower case, joined by dashes. The spec holds thes
 `date`); **Deviations from the proposal**.
 
 - The spec describes the product as it will be. It is not a delta: it holds what changes and what stays.
-- The data model, the routes and the client calls stay as they are in the code of the project copy. State them as the
-  code has them: read the code, do not write them from memory. A standalone web app may add one kind of call: see "A
-  standalone web app".
+- The data model, the routes and the client calls stay as they are in the code of the project copy, but where the
+  proposal asks for a change. State what is there as the code has it: read the code, do not write it from memory. See
+  "Where the proposal changes data or the API". A standalone web app has its own rules: see "A standalone web app".
 - List every screen the product has today. Mark each one redesigned or removed. For each, say what it shows, what a
   user does on it and which calls it makes. No screen is marked unchanged.
 - Every feature has acceptance criteria, each testable by a program or a person without asking you what it meant. Name
@@ -41,6 +41,20 @@ The slug is one to four words, lower case, joined by dashes. The spec holds thes
 - *Deviations from the proposal* is empty unless the proposal cannot be built as written. List each deviation: what
   differs, where in the proposal, and why.
 - Do not add anything the proposal does not ask for.
+
+### Where the proposal changes data or the API
+
+This is for a product with an API leaf. Change only what the proposal asks for.
+
+- The **Data model** part states each changed table and field before and after. A change of stored data is a new
+  migration file: never edit a migration that exists.
+- The **Interfaces and contracts** part lists each operation that is added, changed or removed, before and after. A
+  change of an operation's shape or behaviour is a new operation beside the old one, which goes when the web app no
+  longer calls it.
+- List each operation and each stored item that goes. Stored data is dropped only when the proposal says so.
+- Name each operation that needs no login, and why.
+- A resource file, such as the request itself, gives exact words and values for what the proposal asks for. It adds no
+  behaviour that the proposal does not ask for.
 
 ### A standalone web app
 
