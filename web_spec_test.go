@@ -1,6 +1,7 @@
 package jormungandr
 
 import (
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -63,6 +64,34 @@ func TestTheWebSpecPromptSaysWhenToBlockAndHowToReadAnOutsideAPI(t *testing.T) {
 	} {
 		if !strings.Contains(p, w) {
 			t.Errorf("steps/web-spec/prompt.md lacks %q", w)
+		}
+	}
+}
+
+func TestTheArchitectureNamesTheWebSpecStep(t *testing.T) {
+	b, err := os.ReadFile("docs/architecture.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := string(b)
+	if strings.Contains(doc, "software-web") {
+		t.Error("docs/architecture.md names software-web")
+	}
+	_, rest, ok := strings.Cut(doc, "## Steps and loops")
+	if !ok {
+		t.Fatal("docs/architecture.md has no section Steps and loops")
+	}
+	section := rest
+	for i, line := range strings.Split(rest, "\n") {
+		if i > 0 && strings.HasPrefix(line, "## ") {
+			section = rest[:strings.Index(rest, "\n"+line)]
+			break
+		}
+	}
+	sec := strings.Join(strings.Fields(section), " ")
+	for _, w := range []string{"`web-spec`", "`ygg.spec/v1`", "`repos/web`", "`midgard-react`"} {
+		if !strings.Contains(sec, w) {
+			t.Errorf("Steps and loops lacks %s", w)
 		}
 	}
 }

@@ -103,6 +103,9 @@ statement of what the project already does as a deviation; it checks it against 
 of `plan` that reads the spec, the proposal, `project/` and `ui-design`; its prompt differs from `plan`'s only in
 marked sections, and `redesign_plan_test.go` fails on any other drift.
 
+The step `web-spec` (`ygg.spec/v1`) is a scratch planner with the inputs of `spec`. It is the spec step of a product
+that is only a web app: one leaf, `repos/web`, of `midgard-react`, that consumes nothing.
+
 ## What it does not do
 
 It runs no session, no command and no git, and writes no ledger line. Odin gives it the `Steps` that
