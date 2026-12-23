@@ -14,6 +14,9 @@ built from what you write.
 - Your input `brief` is the brief the design came from.
 - Your input `realm_rules` holds the rules of each realm a leaf may be built in: the `AGENTS.md` that the realm puts
   into its leaves, whole. The agent that builds the leaf works by that file. Read every one.
+  `midgard-react` comes in two parts, one for each shape of its leaf, and each heading ends with the shape. Your
+  leaf works by the part headed `a standalone leaf, one that consumes no leaf`. The part headed
+  `a leaf that consumes a leaf` does not bind this product.
 - Your input `rejection` says why a person sent the spec back, if one did, and your input `refusal` says what a
   later step of the factory refused. Fix what they say. Both may be empty.
 - The date is in your input `date`.
