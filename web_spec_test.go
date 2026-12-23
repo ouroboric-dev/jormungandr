@@ -68,6 +68,20 @@ func TestTheWebSpecPromptSaysWhenToBlockAndHowToReadAnOutsideAPI(t *testing.T) {
 	}
 }
 
+// Odin gives a session that runs before the leaves exist the rules of both shapes of midgard-react, each under a
+// heading that ends with the shape (odin, internal/engine/realmrules.go).
+func TestTheWebSpecPromptSaysWhichShapeOfRulesBinds(t *testing.T) {
+	p := strings.Join(strings.Fields(promptOf(t, "web-spec")), " ")
+	for _, w := range []string{
+		"two parts", "a standalone leaf, one that consumes no leaf", "a leaf that consumes a leaf",
+		"does not bind this product",
+	} {
+		if !strings.Contains(p, w) {
+			t.Errorf("steps/web-spec/prompt.md lacks %q", w)
+		}
+	}
+}
+
 func TestTheArchitectureNamesTheWebSpecStep(t *testing.T) {
 	b, err := os.ReadFile("docs/architecture.md")
 	if err != nil {
