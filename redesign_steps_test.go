@@ -91,3 +91,17 @@ func TestTheRedesignConformancePromptChecksStatementsAgainstTheProject(t *testin
 		}
 	}
 }
+
+// A standalone web app has no API leaf and no data of its own (change 2026-12-23-web-only-product, step 7).
+func TestTheRedesignSpecPromptTakesAStandaloneProduct(t *testing.T) {
+	p := strings.Join(strings.Fields(promptOf(t, "redesign-spec")), " ")
+	for _, w := range []string{
+		"A standalone web app", "`consumes` is empty", "no data of its own", "no model, field or storage",
+		"a new read", "public, read-only API", "the proposal asks for it", "as given", "/api/", "never from memory",
+		"rewrite, rename or prefix", "forms that send data", "accounts", "uploads", "payments", "`blocked`",
+	} {
+		if !strings.Contains(p, w) {
+			t.Errorf("steps/redesign-spec/prompt.md lacks %q", w)
+		}
+	}
+}

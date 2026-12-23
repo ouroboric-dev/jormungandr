@@ -32,7 +32,8 @@ The slug is one to four words, lower case, joined by dashes. The spec holds thes
 
 - The spec describes the product as it will be. It is not a delta: it holds what changes and what stays.
 - The data model, the routes and the client calls stay as they are in the code of the project copy. State them as the
-  code has them: read the code, do not write them from memory.
+  code has them: read the code, do not write them from memory. A standalone web app may add one kind of call: see "A
+  standalone web app".
 - List every screen the product has today. Mark each one redesigned or removed. For each, say what it shows, what a
   user does on it and which calls it makes. No screen is marked unchanged.
 - Every feature has acceptance criteria, each testable by a program or a person without asking you what it meant. Name
@@ -40,6 +41,21 @@ The slug is one to four words, lower case, joined by dashes. The spec holds thes
 - *Deviations from the proposal* is empty unless the proposal cannot be built as written. List each deviation: what
   differs, where in the proposal, and why.
 - Do not add anything the proposal does not ask for.
+
+### A standalone web app
+
+The product is a standalone web app when its only leaf is a web app whose `consumes` is empty in `umbrella.yaml`. It
+has no API of its own. Then:
+
+- The **Data model** part states that the product has no data of its own. It adds no model, field or storage. Where
+  the app reads an outside API, the part describes what it reads as that API's contract gives it.
+- The spec may add a new read of a public, read-only API that another party runs, when the proposal asks for it. An
+  API that needs a key or a session is not such an API. Hold the contract as given: take it from the project copy,
+  the proposal or a decision, never from memory. Its paths start with `/api/`. Never rewrite, rename or prefix a path
+  of a given contract. When none of the three gives the contract, or a path of it does not start with `/api/`, send
+  `blocked` with that reason.
+- When the proposal asks for forms that send data, accounts, uploads, payments or data of the product's own, send
+  `blocked` with that reason: each needs an API, and this product has none.
 
 ### 2. The leaves
 
