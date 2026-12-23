@@ -30,7 +30,7 @@ func TestTheScenariosStepsManifestParses(t *testing.T) {
 		t.Errorf("scenarios' output = %q, want %q", s.Output, schema.ContractScenarios)
 	}
 	want := []string{"spec", "contract", schema.SourceScenarioSteps, "design", "ui-design", "decisions", "rejection",
-		"refusal", "date"}
+		"refusal", "date", "resources"}
 	if !slices.Equal(s.Input, want) {
 		t.Errorf("scenarios' input = %v, want %v", s.Input, want)
 	}
@@ -59,7 +59,8 @@ func TestTheImplementScenariosLoopParses(t *testing.T) {
 // manifest, which software uses, so software's fingerprint stays (process library spec §3.8), and the prompts of the
 // steps contract and plan-bound. A change to one of them is a change of its own, which moves its pin here.
 var pinnedParts = []struct{ file, sha256 string }{
-	{"loops/implement/loop.yaml", "9368ada42e18b4b2598451290d59e9c6662601a2dba801a39d0f6ccf3e015ed1"},
+	// moved by steps-read-resources, which adds the input resources
+	{"loops/implement/loop.yaml", "c9749192972fcdf25e32ab0155dcb7636f52363565e569226283e6f1affee96f"},
 	{"steps/contract/prompt.md", "8117e9542810edc46a0895778f4627d37186355e419ce7ba5389c17690293e9b"},
 	// moved by CS-T12b, whose section teaches the scenarios a task names
 	{"steps/plan-bound/prompt.md", "ed6c3de74d7d2330023c0073ebfad622333ac35dccf2e4b57d153052bcd276be"},
@@ -151,9 +152,9 @@ func TestTheImplementScenariosDriftTestFailsOnDrift(t *testing.T) {
 	for _, c := range []struct{ name, which, old, new string }{
 		{"implement changes its version", "implement", "version: 1.0.0", "version: 1.1.0"},
 		{"implement-scenarios changes its version", "implement-scenarios", "version: 1.0.0", "version: 1.1.0"},
-		{"implement gains an input", "implement", ", rejection, refusal]", ", rejection, refusal, date]"},
-		{"implement-scenarios gains an input", "implement-scenarios", ", rejection, refusal]",
-			", rejection, refusal, date]"},
+		{"implement gains an input", "implement", ", rejection, refusal, resources]", ", rejection, refusal, resources, date]"},
+		{"implement-scenarios gains an input", "implement-scenarios", ", rejection, refusal, resources]",
+			", rejection, refusal, resources, date]"},
 		{"implement changes a default", "implement", "default: 60", "default: 70"},
 		{"implement-scenarios changes a default", "implement-scenarios", "default: 60", "default: 70"},
 		{"implement-scenarios loses scenarios: true", "implement-scenarios", "scenarios: true\n", ""},

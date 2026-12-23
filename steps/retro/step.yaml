@@ -4,7 +4,7 @@ role: retrospective
 prompt: prompt.md
 scratch: true
 skills: [retro]
-input: [record]
+input: [record, resources]
 output: ygg.retro/v1
 params:
   turns:

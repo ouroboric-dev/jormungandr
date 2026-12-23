@@ -3,7 +3,7 @@ version: 1.0.0
 role: reviewer
 prompt: prompt.md
 scratch: true
-input: [plan, spec, rejection]
+input: [plan, spec, rejection, resources]
 output: ygg.reuse-review/v1
 skills: [ponytail-review]
 params:

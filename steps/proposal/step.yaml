@@ -3,7 +3,7 @@ version: 1.0.0
 role: planner
 prompt: prompt.md
 scratch: true
-input: [brief, project, decisions, rejection, date]
+input: [brief, project, decisions, rejection, date, resources]
 output: ygg.proposal/v1
 params:
   turns:

@@ -2,7 +2,7 @@ name: quality
 version: 1.0.0
 role: reviewer
 prompt: prompt.md
-input: [task, ui-design, change, open_findings, check_results, screens, rejection]
+input: [task, ui-design, change, open_findings, check_results, screens, rejection, resources]
 output: ygg.review/v1
 params:
   turns:
