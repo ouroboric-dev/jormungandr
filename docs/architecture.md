@@ -95,6 +95,14 @@ that names only leaves the project lists. The step `change-plan` (`ygg.plan/v1`)
 delta (`spec`), the proposal and `project/`; each task's `text` names the files and functions it changes, and it has no
 `ui-design`. Its prompt differs from `plan`'s only in marked sections; `change_plan_test.go` fails on any other drift.
 
+The steps `redesign-spec` (`ygg.spec/v1`), `redesign-conformance` (`ygg.conformance/v1`, a reviewer) and
+`redesign-plan` (`ygg.plan/v1`) serve the rebuild of an existing product's screens; each reads `project/`.
+`redesign-spec` writes a full spec of the product as it will be: what stays as the code has it, every screen of today
+marked redesigned or removed, and each leaf as `umbrella.yaml` records it. `redesign-conformance` does not count a
+statement of what the project already does as a deviation; it checks it against `project/`. `redesign-plan` is a copy
+of `plan` that reads the spec, the proposal, `project/` and `ui-design`; its prompt differs from `plan`'s only in
+marked sections, and `redesign_plan_test.go` fails on any other drift.
+
 ## What it does not do
 
 It runs no session, no command and no git, and writes no ledger line. Odin gives it the `Steps` that

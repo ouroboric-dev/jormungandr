@@ -1,0 +1,22 @@
+# A copy of steps/plan at Jormungandr commit 69c2b334ec8687c49688b982cae0d9c55cdd7d16, for the redesign graph (change
+# 2026-12-23-redesign-steps). It differs from steps/plan in its name, its input (the spec, the proposal, a copy of the
+# project and the UI design; no design) and its turns and timeout defaults. Its prompt differs only in its marked
+# sections. Plan does not change. redesign_plan_test.go fails when either file drifts from plan's.
+name: redesign-plan
+version: 1.0.0
+role: planner
+prompt: prompt.md
+scratch: true
+input: [spec, proposal, project, decisions, ui-design, realm_rules, rejection, refusal, date, resources]
+output: ygg.plan/v1
+params:
+  turns:
+    kind: count
+    default: 60
+    min: 1
+    max: 200
+    sets: max_turns
+  timeout:
+    kind: duration
+    default: 45m
+    sets: timeout
