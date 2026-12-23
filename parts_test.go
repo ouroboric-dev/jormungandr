@@ -35,7 +35,10 @@ var redesignSteps = []string{"redesign-spec", "redesign-conformance", "redesign-
 // experimentSteps are the two retrospectives of a loop experiment (LX-T14); no legacy copy either.
 var experimentSteps = []string{"experiment-retro-factory", "experiment-retro-method"}
 
-var everyStep = slices.Concat(twelveSteps, boundSteps, changeSteps, redesignSteps, experimentSteps)
+// webSteps is the spec step of a product that is only a web app; it has no legacy copy.
+var webSteps = []string{"web-spec"}
+
+var everyStep = slices.Concat(twelveSteps, boundSteps, changeSteps, redesignSteps, experimentSteps, webSteps)
 
 func readFile(t *testing.T, name string) []byte {
 	t.Helper()

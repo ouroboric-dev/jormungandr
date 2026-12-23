@@ -1,0 +1,54 @@
+package jormungandr
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/ouroboric-dev/gungnir/schema"
+)
+
+func TestTheWebSpecStepParses(t *testing.T) {
+	s := parseStepFile(t, "web-spec")
+	if s.Name != "web-spec" || s.Version != "1.0.0" || s.Role != "planner" || s.Prompt != "prompt.md" || !s.Scratch {
+		t.Errorf("web-spec = %+v", s)
+	}
+	if want := parseStepFile(t, "spec").Input; !slices.Equal(s.Input, want) {
+		t.Errorf("web-spec's input = %v, want %v", s.Input, want)
+	}
+	if s.Output != "ygg.spec/v1" {
+		t.Errorf("web-spec's output = %q", s.Output)
+	}
+	turns, ok := s.Params["turns"]
+	if !ok || turns.Kind != schema.ParamCount || turns.Default != 40 || turns.Min == nil || *turns.Min != 1 || turns.Max == nil || *turns.Max != 200 || turns.Sets != "max_turns" {
+		t.Errorf("web-spec's turns = %+v", turns)
+	}
+	timeout, ok := s.Params["timeout"]
+	if !ok || timeout.Kind != schema.ParamDuration || timeout.Default != "30m" || timeout.Sets != "timeout" {
+		t.Errorf("web-spec's timeout = %+v", timeout)
+	}
+}
+
+func TestTheWebSpecPromptNamesOneWebLeaf(t *testing.T) {
+	raw := promptOf(t, "web-spec")
+	if strings.TrimSpace(raw) == "" {
+		t.Fatal("steps/web-spec/prompt.md is empty")
+	}
+	p := strings.Join(strings.Fields(raw), " ")
+	for _, w := range []string{
+		"repos/web", "midgard-react", "consumes", "runtime", "### Realm <name> <version>", "realm_rules", "blocked",
+		"start.sh", "HTML", "build time", "scripts", "/about",
+	} {
+		if !strings.Contains(p, w) {
+			t.Errorf("steps/web-spec/prompt.md lacks %q", w)
+		}
+	}
+	for _, w := range []string{"repos/api", "helheim-go"} {
+		if strings.Contains(p, w) {
+			t.Errorf("steps/web-spec/prompt.md says %q", w)
+		}
+	}
+	if got := pinnedRealmVersion(raw); got != "" {
+		t.Errorf("steps/web-spec/prompt.md pins a realm version: %q", got)
+	}
+}
