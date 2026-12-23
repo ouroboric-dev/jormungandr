@@ -18,6 +18,7 @@ var redesignStepShapes = []struct {
 	output schema.Contract
 }{
 	{"redesign-spec", "planner", []string{"proposal", "project", "realm_rules", "decisions", "rejection", "refusal", "date", "resources"}, schema.ContractSpec},
+	{"redesign-conformance", "reviewer", []string{"spec", "proposal", "project", "decisions", "resources"}, schema.ContractConformance},
 }
 
 func TestTheRedesignStepsParse(t *testing.T) {
@@ -41,6 +42,7 @@ var redesignDefaults = []struct {
 	timeout string
 }{
 	{"redesign-spec", 80, "60m"},
+	{"redesign-conformance", 30, "30m"},
 }
 
 func TestTheRedesignStepsDeclareTheirTurnsAndTimeout(t *testing.T) {
@@ -70,6 +72,20 @@ func TestTheRedesignSpecPromptSaysWhatItReads(t *testing.T) {
 	for _, w := range []string{"inputs/project", "ui-design"} {
 		if strings.Contains(p, w) {
 			t.Errorf("steps/redesign-spec/prompt.md says %q", w)
+		}
+	}
+}
+
+func TestTheRedesignConformancePromptChecksStatementsAgainstTheProject(t *testing.T) {
+	p := strings.Join(strings.Fields(promptOf(t, "redesign-conformance")), " ")
+	for _, w := range []string{"not a deviation", "`project/`", "It is a copy", "`AGENTS.md`", "differs", "`ygg.conformance/v1`"} {
+		if !strings.Contains(p, w) {
+			t.Errorf("steps/redesign-conformance/prompt.md lacks %q", w)
+		}
+	}
+	for _, w := range []string{"Your input `design`", "realm_rules"} {
+		if strings.Contains(p, w) {
+			t.Errorf("steps/redesign-conformance/prompt.md says %q", w)
 		}
 	}
 }

@@ -1,0 +1,18 @@
+name: redesign-conformance
+version: 1.0.0
+role: reviewer
+prompt: prompt.md
+scratch: true
+input: [spec, proposal, project, decisions, resources]
+output: ygg.conformance/v1
+params:
+  turns:
+    kind: count
+    default: 30
+    min: 1
+    max: 200
+    sets: max_turns
+  timeout:
+    kind: duration
+    default: 30m
+    sets: timeout

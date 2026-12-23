@@ -30,7 +30,7 @@ var boundSteps = []string{"contract", "plan-bound", "scenarios"}
 var changeSteps = []string{"proposal", "change-spec", "change-plan"}
 
 // redesignSteps are the steps of the redesign graph (change 2026-12-23-redesign-steps); they have no legacy copy.
-var redesignSteps = []string{"redesign-spec"}
+var redesignSteps = []string{"redesign-spec", "redesign-conformance"}
 
 // experimentSteps are the two retrospectives of a loop experiment (LX-T14); no legacy copy either.
 var experimentSteps = []string{"experiment-retro-factory", "experiment-retro-method"}
