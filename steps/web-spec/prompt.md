@@ -42,6 +42,39 @@ and the date in your input `date`); **Deviations from the design doc**.
 - *Security considerations*: who may do what, what is stored about people, what is never stored, which limits stop
   abuse.
 - Do not add anything the design does not ask for.
+- *Data model*: the **Data model** part states that the product has no data of its own. It adds no model, field or
+  storage.
+
+### Briefs the product cannot be built from
+
+Answer `blocked`, with the reason, when the brief needs any of these seven:
+
+1. forms that send data;
+2. accounts;
+3. uploads;
+4. payments;
+5. data of the product's own;
+6. an outside API that needs a key or a session;
+7. pages whose address has a parameter, such as `/posts/{id}`.
+
+### A given outside API
+
+When the brief or a resource file gives the contract of a public, read-only API that another party runs, the spec
+holds that contract as given, with its paths starting with `/api/`. The spec says:
+
+- the app reads that API through its own server when a page is opened, not at build time;
+- a file of the leaf names the service's address, and `API_URL`, when set, takes its place;
+- a page stays readable when the service does not answer.
+
+Where the realm's rules in `realm_rules` name that file, the spec uses the path and form they name. Otherwise the
+spec does not invent a path or form, and leaves it to the plan.
+
+When a given contract has a path that does not start with `/api/`, answer `blocked` with this reason: the app
+forwards only `/api/...`, so the spec cannot hold that contract as given. Never rewrite, rename or prefix a path of
+the given contract.
+
+When an outside contract is given, the **Data model** part says so too. It describes what the app reads as that
+contract gives it, and adds no model, field or storage.
 
 ### 2. The leaf
 

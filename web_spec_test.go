@@ -52,3 +52,17 @@ func TestTheWebSpecPromptNamesOneWebLeaf(t *testing.T) {
 		t.Errorf("steps/web-spec/prompt.md pins a realm version: %q", got)
 	}
 }
+
+func TestTheWebSpecPromptSaysWhenToBlockAndHowToReadAnOutsideAPI(t *testing.T) {
+	p := strings.Join(strings.Fields(promptOf(t, "web-spec")), " ")
+	for _, w := range []string{
+		"forms that send data", "accounts", "uploads", "payments", "data of the product's own",
+		"needs a key or a session", "/posts/{id}", "as given", "/api/", "when a page is opened",
+		"not at build time", "API_URL", "does not answer", "does not invent", "rewrite, rename or prefix",
+		"**Data model**", "no data of its own", "no model, field or storage",
+	} {
+		if !strings.Contains(p, w) {
+			t.Errorf("steps/web-spec/prompt.md lacks %q", w)
+		}
+	}
+}
