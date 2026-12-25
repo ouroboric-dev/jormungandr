@@ -47,7 +47,8 @@ type Try func(ctx context.Context, n int) (gungnir.Result, error)
 // Do runs try until it succeeds or fails in a way a retry can't help. It returns:
 //   - the result and nil, for a session that succeeded;
 //   - a *gungnir.CapError, when a budget cap is reached before a try;
-//   - a *QuotaError, when the provider's quota is used up: the run pauses;
+//   - a *QuotaError, when the provider takes no more requests for now, such as for a used-up quota: the run
+//     pauses;
 //   - an *ExhaustedError, when transient failures outlast the retries;
 //   - an *AgentFailure, when the session failed as an agent does (spec §12: a loop attempt);
 //   - the session's own error, for an infrastructure failure: the run stops, with no retry loop;

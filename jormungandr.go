@@ -13,11 +13,11 @@ import (
 	"github.com/ouroboric-dev/gungnir"
 )
 
-// QuotaError is a provider quota or credit balance that is used up. The run pauses, resumable, and
-// says why (spec §12).
+// QuotaError says that the provider takes no more requests for now, of which a used-up quota or credit
+// balance is one case. The run pauses, resumable, and says why (spec §12).
 type QuotaError struct{ Reason string }
 
-func (e *QuotaError) Error() string { return "the provider's quota is used up: " + e.Reason }
+func (e *QuotaError) Error() string { return "the run waits for the provider: " + e.Reason }
 
 // ExhaustedError is a transient failure that outlasted its retries. Nothing in the work is wrong: the
 // run stops failed, and a resume tries again. It is not a loop attempt (spec §12).

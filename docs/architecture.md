@@ -48,8 +48,9 @@ The loop: build, check and fix with attempts, backoff, budgets, feedback and esc
   (`Outcome.Check`, `Outcome.Service`). No later rung and no reviewer runs. The attempt stands at its ladder: a
   run of the loop after that starts the checks again on the same work, and the implementer does not run.
 - Decides what a failed session means (`Classify`, `Retrier`): a transient failure is retried with a
-  backoff and is not a loop attempt, a used-up quota pauses the run, an infrastructure failure stops
-  it, and anything else counts as a loop attempt (spec §12).
+  backoff and is not a loop attempt, an infrastructure failure stops it, and anything else counts as a loop attempt
+  (spec §12). The run pauses because the provider takes no more requests for now (`QuotaError`), of which a used-up
+  quota is one case.
 - Settles a disputed finding with a check (`SettleDispute`): a dispute names a check of the loop and a test id,
   and holds only when that check ran in the attempt and its typed result lists the test among the tests that
   passed (`CheckOutcome.PassedTests`) and not among those that failed. One that holds overrules the finding

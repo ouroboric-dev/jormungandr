@@ -35,13 +35,17 @@ func TestClassifyReadsTheEndOfASession(t *testing.T) {
 
 func TestTheOutcomesSayWhatHappened(t *testing.T) {
 	for err, want := range map[error]string{
-		&QuotaError{Reason: "credits used up"}:         "quota is used up: credits used up",
+		&QuotaError{Reason: "credits used up"}:         "the run waits for the provider: credits used up",
 		&ExhaustedError{Tries: 4, Last: "HTTP 429"}:    "4 times in a row",
 		&AgentFailure{Reason: "timed out after 20m0s"}: "the agent failed: timed out",
 	} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("%T: Error() = %q, want it to contain %q", err, err.Error(), want)
 		}
+	}
+	// A pause says no more than it knows: the whole message, with nothing about a quota.
+	if got := (&QuotaError{Reason: "x"}).Error(); got != "the run waits for the provider: x" {
+		t.Errorf("QuotaError.Error() = %q", got)
 	}
 	c := &gungnir.CapError{Scope: gungnir.CapRun, Dimension: gungnir.CapTurns, Used: 10, Limit: 10}
 	if got, ok := IsCap(fmt.Errorf("wrapped: %w", c)); !ok || got != c {
