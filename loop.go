@@ -154,7 +154,7 @@ const (
 	Passed    OutcomeKind = "passed"    // no blocking finding is open: the work may go on
 	Escalated OutcomeKind = "escalated" // the loop gave up: a person decides (spec §7.3)
 	Capped    OutcomeKind = "capped"    // a budget cap is reached: the run stops at budget-cap, resumable
-	Paused    OutcomeKind = "paused"    // the provider's quota is used up: the run pauses, resumable
+	Paused    OutcomeKind = "paused"    // the provider takes no more requests for now: the run pauses, resumable
 )
 
 // Reasons a loop escalates.
@@ -183,7 +183,7 @@ type Outcome struct {
 	// Escalated as check-unavailable: the check, and the service that did not answer, in the check's words.
 	Check   string
 	Service string
-	// Capped: the cap. Paused: the quota.
+	// Capped: the cap. Paused: why the provider takes no more requests for now.
 	Cap   *gungnir.CapError
 	Quota *QuotaError
 }
@@ -551,8 +551,8 @@ func take(ctx context.Context, st *State, steps Steps, rv string, passed []strin
 	return st.Book.ReviewLater(st.Attempt, rv, passed, report, changed)
 }
 
-// stopped turns a budget cap or a used-up quota into the loop's outcome, with the state saved; any
-// other error is the caller's.
+// stopped turns a budget cap, or a provider that takes no more requests for now, into the loop's outcome, with the
+// state saved; any other error is the caller's.
 func stopped(st *State, err error) (Outcome, error) {
 	var q *QuotaError
 	switch c, isCap := IsCap(err); {
