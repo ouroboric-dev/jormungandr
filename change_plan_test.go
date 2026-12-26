@@ -8,7 +8,7 @@ import (
 )
 
 // The step change-plan (change 2026-12-12-change-graph, CG-T13, spec §3.6): a copy of plan that plans the tasks of a
-// change from the delta, the proposal and a copy of the project. It differs from plan in marked sections (five, for four changes), as
+// change from the delta, the proposal and a copy of the project. It differs from plan in marked sections (changePlanSections), as
 // plan-bound does, and the drift test here is plan-bound's, by the same helpers.
 
 // changePlanSections are the sections of steps/change-plan/prompt.md that differ from steps/plan/prompt.md, in their
@@ -20,6 +20,7 @@ var changePlanSections = []section{
 	{"no user interface design", "69b023b5387297f767e9b754e9b3387eaf578636873cfef35b44b17a1ddfb6a6"},
 	{"every task changes behaviour", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
 	{"the start script and the web app only where the realm asks", "b741125a0c5823a755372933ecaf47d81d9dedf97dce19fd22ee6eced1007308"},
+	{"the parts of a change in several leaves", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
 }
 
 func changePlanDrift(plan, change string) []string {

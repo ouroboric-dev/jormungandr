@@ -22,6 +22,11 @@ The spec deviates when it does any of these:
 - changes what users see or can do, in a way a user would notice;
 - changes who can see or delete what.
 
+This holds only for a delta, a spec whose requirements each have a `kind`. When it touches more than one leaf, its
+`notes` must say which of them relies on something new of another, or that none does. When the text of the design or of a
+requirement shows such a reliance and no note names it, that is a deviation too: name both leaves and what is new. In
+any other spec, a leaf that uses another one is not a deviation.
+
 These are **not** deviations: choosing frameworks, tables, routes and field names; splitting the work into
 leaves; adding tests, validation and limits that make a design feature safe; turning an open question of the
 design into a decision when the spec says so in its Decisions. If the spec's own section "Deviations from the

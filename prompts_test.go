@@ -15,7 +15,7 @@ import (
 var promptHashes = []struct{ step, legacy, sha256 string }{
 	{"design", "design.md", "a38e7b6197460e46e92ac51bba71c377d95804bdd4f4c489a65149d15a1f6122"},
 	{"spec", "spec.md", "f575ebadefa17999a79db4b9bd57234592dd6a3592ad4af46e0c8791ba45ec16"},
-	{"conformance", "conformance.md", "e2bd0d7cf85313bb817580cdbdf04f158149e7b233377efff11128d323b917c4"},
+	{"conformance", "conformance.md", "e4d5d40ced21a9010c433c9d59135a5ee4b79556f650dced3145949d5b8e5585"},
 	{"plan", "plan.md", "1219adeb500e38629aa898297a070b02945c72ce19fcd82b8a67e39805878180"},
 	{"reuse-review", "reuse-review.md", "bc4c236cbc7866171918578b47621f6fc67c63315b9afe3735317b89f296667a"},
 	{"ui-outline", "ui-outline.md", "d466bb35439376db33bab3dae6cb1d7c8dbbba3ec516e63ea7e5dc56f231aa12"},

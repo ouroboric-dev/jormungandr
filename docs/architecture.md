@@ -96,6 +96,13 @@ that names only leaves the project lists. The step `change-plan` (`ygg.plan/v1`)
 delta (`spec`), the proposal and `project/`; each task's `text` names the files and functions it changes, and it has no
 `ui-design`. Its prompt differs from `plan`'s only in marked sections; `change_plan_test.go` fails on any other drift.
 
+A change may touch several leaves, each merged on its own. `change-spec` then says in the delta's `notes` which leaf
+relies on something new of another, and `conformance` reports a reliance that a delta does not name. `change-plan` gives
+the plan `parts`, one for each leaf, with what each needs of the others; it sends none for one leaf or with no `spec`
+(the graph `change-small`). Odin refuses `parts` in a graph whose `tasks` node does not ask for them. The implement
+loops and their three reviewers declare `merged_files`, the files that the task's part needs of a leaf that is merged.
+An Odin that has no provider for that input fails each of their sessions.
+
 The steps `redesign-spec` (`ygg.spec/v1`), `redesign-conformance` (`ygg.conformance/v1`, a reviewer) and
 `redesign-plan` (`ygg.plan/v1`) serve the rebuild of an existing product's screens; each reads `project/`.
 `redesign-spec` writes a full spec of the product as it will be: what stays as the code has it, every screen of today
