@@ -45,6 +45,16 @@ The leaves the change touches, in `leaves`, each once. Name only leaves the proj
 your input `project` gives, and that exists in `project/`. Do not invent a leaf, and do not add one the proposal does
 not need. A path is relative, never `.` and never has `..`.
 
+### 3. What relies on what
+
+Each leaf is a repository of its own, and is merged on its own. When the change touches more than one leaf, say in `notes`
+which of them relies on something new of another, one note for each: `<leaf> relies on <leaf>: <what is new there>`. An
+example: "repos/web relies on repos/api: the field note of GET /api/orders/{id}". Name a removal too: a leaf that drops
+something relies on the others having stopped using it. When none of them relies on another, say that in one note.
+
+A leaf may build on another one as soon as that is merged. Only when the proposal or a decision says that something must
+be live for its users first, write that in the same note, with why.
+
 ## Rules
 
 - Stay inside the proposal. Add no requirement that no change of the proposal needs. If you think one is needed,

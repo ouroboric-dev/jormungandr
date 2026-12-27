@@ -103,6 +103,64 @@ Each task is one object. This is a task, with the placeholders in angle brackets
 <!-- change-plan end -->
 - **No task for what is not in the spec.** No cleanup, refactoring or tooling tasks.
 - Acceptance criteria are checkable by a test or by using the product. Two to five for each task.
+<!-- change-plan: the parts of a change in several leaves -->
+
+## The parts of a change in several leaves
+
+Each leaf is a repository of its own, and a person merges the work of each on its own. When your tasks are in more than
+one leaf, the plan has `parts`: one for each leaf that has a task. When they are all in one leaf, or your input `spec` is
+empty, send no `parts`: a program refuses them there. The parts say what comes first. This is an example, with the other
+fields of the plan and of its tasks left out:
+
+```json
+{
+  "tasks": [
+    { "id": "gift-note-T001", "layer": "repos/api", "depends_on": [] },
+    { "id": "gift-note-T002", "layer": "repos/web", "depends_on": ["gift-note-T001"] },
+    { "id": "gift-note-T003", "layer": "repos/site", "depends_on": ["gift-note-T001"] }
+  ],
+  "parts": [
+    { "repository": "repos/api", "alone": "The field note is new and optional, so no caller of today breaks.", "needs": [] },
+    {
+      "repository": "repos/web",
+      "alone": "The page shows the note, which the API then has. Nothing else reads the page.",
+      "needs": [{ "repository": "repos/api", "reason": "The page reads the new field note of GET /api/orders/{id}." }]
+    },
+    {
+      "repository": "repos/site",
+      "alone": "The page shows the note, which the API then has. Nothing else reads the page.",
+      "needs": [
+        {
+          "repository": "repos/api",
+          "reason": "The site keeps a copy of the API's description, and reads the new field note in it.",
+          "files": ["openapi.yaml"]
+        }
+      ]
+    }
+  ]
+}
+```
+
+In the example `repos/web` lists `repos/api` in its `consumes`, and `repos/site` does not.
+
+- **`alone`** says why it is safe to merge this part when no other part follows. Cut the work so that it is: a part adds
+  what is new beside what is there, and what a leaf still uses is removed only after that leaf has stopped using it.
+- **`needs`** lists the other parts that must come first, each with the `reason`: what this part relies on there. Start
+  from what the spec's `notes` say relies on what. Then read `project/umbrella.yaml` and each leaf's `go.mod`: when a
+  leaf of the plan lists another one in its `consumes`, or requires its Go module, one of the two parts needs the other.
+  A task depends on a task of another leaf only when its own part needs that leaf's part, directly.
+- **`files`**: a part whose leaf lists the other in its `consumes` is built on the other's finished work, and needs no
+  `files`. Any other part waits until the other one is merged, and sees only what you name: the paths, from the top of
+  that leaf, of the files that its tasks read there, at most 20. A program sends the plan back when such a part has
+  neither `files` nor `live`. Its builder and reviewers get the files as merged, in their input merged_files. In the text
+  of the task that uses such a file, say what to do with it. Where the leaf keeps a copy of the API's description, the
+  task updates that copy from the merged file, and you name the path of the copy.
+- **`live`**: what must run for its users, and not only be merged, before this part starts, and why. Send `live` only
+  when the spec or a decision asks for it. A person has to confirm it, and the build waits for that.
+- **No way back.** Each leaf has one part, and it is merged once. When the change must return to a leaf after another one
+  is merged, or two leaves need each other, send `blocked`. Say in the reason that the change is two requests, and what
+  goes into each.
+<!-- change-plan end -->
 
 ## Rules
 
